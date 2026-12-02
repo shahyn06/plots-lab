@@ -1,0 +1,1711 @@
+<!doctype html>
+<html lang="en">
+<head>
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<meta name="color-scheme" content="light"/>
+<link rel="icon" href="data:,"/>
+<title>Plots Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#ffffff; --paper:#ffffff; --paper2:#eef4ff; --ink:#1c2f5e; --muted:#42568a;
+  --line:#d3e2fb; --line2:#8fb0ec; --blue:#2f6bff; --blue-dark:#1748b5; --blue-soft:#dbeafe;
+  --red:#e2483a; --panel:#eef4ff; --key:#ffffff; --key-hover:#dbeafe; --key-fn:#eef4ff;
+  --danger:#b02a1e; --ok:#176b32; --plot-bg:#ffffff; --gridln:rgba(47,107,255,.055);
+  --sticky:#bcd8ff; --sticky-ink:#1748b5; --shadow:rgba(28,47,94,.18);
+  --ax-x:#e2483a; --ax-y:#1e9e4f; --ax-z:#2f6bff;
+}
+*{box-sizing:border-box}
+html,body{margin:0;color:var(--ink);font-family:Inter,system-ui,sans-serif}
+body{background:#ffffff}
+button,input,select{font:inherit;min-height:44px}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+h1,h2{font-family:Caveat,Inter,sans-serif;margin:0}
+a{color:var(--blue)}
+.wrap{max-width:1460px;margin:0 auto;padding:20px 18px 36px}
+.top{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between;border-bottom:3px dashed var(--line2);padding-bottom:14px}
+.top h1{font-size:clamp(48px,7vw,68px);letter-spacing:0;line-height:.9;font-weight:700}
+.top h1 span{color:var(--blue)}
+.sub{color:var(--muted);margin-top:8px;font-size:15px;line-height:1.5;max-width:560px}
+.badge{background:var(--sticky);color:var(--sticky-ink);padding:9px 14px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;transform:rotate(-2deg);border:2px solid var(--ink);border-radius:4px;box-shadow:3px 3px 0 var(--shadow)}
+.tabs{display:flex;gap:6px;margin-top:20px;width:fit-content}
+.tabs button{border:2px solid var(--ink);border-bottom:0;background:var(--paper2);color:var(--muted);padding:10px 22px;font-weight:700;cursor:pointer;min-width:110px;border-radius:12px 12px 0 0}
+.tabs button.active{background:var(--paper);color:var(--ink);box-shadow:0 -4px 0 var(--blue) inset}
+.layout{display:grid;grid-template-columns:400px 1fr;gap:20px;align-items:start}
+@media(max-width:900px){
+  .layout{grid-template-columns:1fr}
+  .plot-card{order:-1}
+}
+.card{position:relative;border:2px solid var(--ink);background:var(--paper);padding:18px 16px 16px 22px;border-radius:14px;box-shadow:5px 6px 0 var(--shadow)}
+.card::before{content:"";position:absolute;top:10px;bottom:10px;left:9px;width:2px;border-radius:2px;background:var(--line2);opacity:.55}
+.card::after{content:"";position:absolute;top:-13px;left:50%;transform:translateX(-50%) rotate(-3deg);width:112px;height:24px;background:rgba(140,190,255,.45);border-left:2px dashed rgba(28,47,94,.25);border-right:2px dashed rgba(28,47,94,.25);border-radius:2px}
+.card h2{font-size:28px;line-height:1;margin-bottom:4px}
+.card p.hint{color:var(--muted);font-size:13.5px;line-height:1.55;margin:6px 0 12px}
+label{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);display:block;margin:14px 0 6px}
+label:first-child{margin-top:0}
+/* function rows (multiple functions) */
+.fn-row{display:flex;gap:8px;align-items:center;margin-top:8px}
+.fn-row:first-child{margin-top:0}
+.swatch{width:16px;height:16px;border:2px solid var(--ink);border-radius:5px;flex:none}
+.expr-prefix{display:flex;align-items:center;font-family:"JetBrains Mono",monospace;font-weight:600;white-space:nowrap;color:var(--muted)}
+.fn-input{flex:1;width:100%;border:0;border-bottom:3px solid var(--ink);padding:11px 12px;font-family:"JetBrains Mono",monospace;font-size:16px;background:transparent;color:var(--ink);outline:none;min-width:0;border-radius:6px 6px 0 0}
+.fn-input:focus{border-bottom-color:var(--blue);background:var(--blue-soft)}
+.fn-remove{flex:none;min-height:38px;width:38px;border:2px solid var(--line2);background:var(--paper);color:var(--danger);font-weight:700;border-radius:9px;box-shadow:2px 2px 0 var(--shadow)}
+.fn-remove:hover{border-color:var(--danger)}
+#addFnBtn{margin-top:10px;border-style:dashed}
+body.mode3d .fn-extra, body.mode3d #addFnBtn{display:none}
+.btn{border:2px solid var(--ink);background:var(--paper);color:var(--ink);font-weight:700;padding:10px 14px;cursor:pointer;border-radius:10px;box-shadow:3px 3px 0 var(--ink)}
+.btn:hover{background:var(--key-hover)}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.btn.small{min-height:38px;padding:7px 10px;font-size:13px}
+/* validity is shown on the expression box itself: red glow = error, green glow = fine */
+.fn-input.invalid{border-bottom-color:var(--red);background:rgba(226,72,58,.07);box-shadow:0 0 0 3px rgba(226,72,58,.30),0 0 16px rgba(226,72,58,.45)}
+.fn-input.valid{border-bottom-color:var(--ok);background:rgba(23,107,50,.06);box-shadow:0 0 0 3px rgba(23,107,50,.26),0 0 16px rgba(23,107,50,.38)}
+.okmsg{display:none;margin-top:10px;font-size:13px;color:var(--ok);font-weight:600}
+.okmsg.show{display:block}
+/* Calculator keypad — tabbed + collapsible */
+.keypad{margin-top:14px;border:2px solid var(--line2);background:var(--panel);padding:10px;border-radius:12px}
+.keypad-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.keypad-title strong{font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.kp-collapse{min-height:34px;padding:4px 10px;border:2px solid var(--line2);background:var(--paper);color:var(--ink);border-radius:8px;font-weight:700;font-size:13px}
+.kp-tabs{display:flex;gap:6px;margin-bottom:9px}
+.kp-tab{flex:1;min-height:38px;border:2px solid var(--line2);background:var(--paper);color:var(--muted);font-weight:700;font-size:13px;border-radius:9px;padding:6px 4px}
+.kp-tab.active{border-color:var(--ink);background:var(--blue);color:#fff;box-shadow:2px 2px 0 var(--ink)}
+.keypad.collapsed .kp-body{display:none}
+.kp-panel{display:none}
+.kp-panel.active{display:block}
+.kgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+.kbtn{border:2px solid var(--ink);background:var(--key);color:var(--ink);font-family:"JetBrains Mono",monospace;font-size:15px;font-weight:600;cursor:pointer;min-height:46px;padding:6px 2px;border-radius:10px;box-shadow:0 3px 0 var(--ink);user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.kbtn:hover{background:var(--key-hover)}
+.kbtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink);background:var(--key-hover)}
+.kbtn.fn{background:var(--key-fn);font-size:13px}
+.kbtn.var{background:var(--blue);border-color:var(--ink);color:#fff;font-size:16px}
+.kbtn.var:hover{background:var(--blue-dark)}
+.kbtn.op{font-size:17px}
+.kbtn.danger{color:var(--danger);font-family:Inter,sans-serif;font-size:13px;font-weight:700}
+.kbtn.plotkey{background:var(--blue);border-color:var(--ink);color:#fff;font-family:Inter,sans-serif;font-weight:700;font-size:13px}
+.kbtn.plotkey:hover{background:var(--blue-dark)}
+.kbtn.wide{grid-column:span 2}
+.kbtn:disabled{opacity:.32;box-shadow:none;cursor:not-allowed;transform:none}
+.kbtn:disabled:hover{background:var(--key)}
+.kp-note{font-size:12.5px;color:var(--muted);margin-top:8px;line-height:1.5}
+.kbtn.on{background:var(--blue);color:#fff;border-color:var(--ink)}
+body.mode3d .only2d{display:none}
+#intResult{display:none;margin-top:12px;border:2px solid var(--line2);background:var(--panel);color:var(--ink);padding:10px 12px;font-size:13.5px;line-height:1.6;border-radius:10px;font-family:"JetBrains Mono",monospace;white-space:pre-wrap;word-break:break-word}
+#intResult.show{display:block}
+/* examples + ranges */
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{border:2px solid var(--line2);background:var(--paper);color:var(--ink);padding:7px 12px;min-height:38px;font-family:"JetBrains Mono",monospace;font-size:13px;cursor:pointer;border-radius:999px;box-shadow:2px 2px 0 var(--shadow)}
+.chip:hover{border-color:var(--blue);color:var(--blue)}
+.chip:active{transform:translate(1px,1px);box-shadow:1px 1px 0 var(--shadow)}
+.range-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.range-grid input{width:100%;border:2px solid var(--line2);padding:9px 10px;background:var(--paper);color:var(--ink);font-family:"JetBrains Mono",monospace;border-radius:8px}
+.y-range{display:none}
+body.mode3d .y-range{display:block}
+.checkrow{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:13px}
+.checkrow label{display:flex;align-items:center;gap:7px;text-transform:none;letter-spacing:0;font-size:13px;color:var(--ink);margin:0;cursor:pointer;padding:6px 0}
+.checkrow input{width:18px;height:18px;min-height:18px;accent-color:var(--blue)}
+/* Plot area */
+.plot-card{border:2px solid var(--ink);background:var(--paper);padding:0;overflow:hidden;border-radius:14px;box-shadow:5px 6px 0 var(--shadow)}
+.plot-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:2px dashed var(--line2);background:var(--paper2)}
+.plot-head strong{font-family:"JetBrains Mono",monospace;font-size:14px;word-break:break-all}
+.plot-tools{display:flex;gap:8px;flex-wrap:wrap}
+#canvas2dWrap{position:relative;background:var(--plot-bg)}
+#canvas2d{display:block;width:100%;height:560px;touch-action:none;cursor:grab}
+#canvas2d:active{cursor:grabbing}
+@media(max-width:640px){#canvas2d{height:400px}}
+#readout{position:absolute;left:10px;bottom:10px;background:var(--paper);border:2px solid var(--ink);border-radius:8px;padding:6px 9px;font-family:"JetBrains Mono",monospace;font-size:12px;pointer-events:none;max-width:calc(100% - 20px)}
+#canvas3dWrap{display:none;position:relative;background:var(--plot-bg)}
+#canvas3d{display:block;width:100%;height:560px;touch-action:none;cursor:grab}
+#canvas3d:active{cursor:grabbing}
+@media(max-width:640px){#canvas3d{height:420px}}
+#readout3d{position:absolute;left:10px;bottom:10px;background:var(--paper);border:2px solid var(--ink);border-radius:8px;padding:6px 9px;font-family:"JetBrains Mono",monospace;font-size:12px;pointer-events:none;color:var(--muted)}
+body.mode3d #canvas2dWrap{display:none}
+body.mode3d #canvas3dWrap{display:block}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);border-top:2px solid var(--line);background:var(--paper2)}
+.stats div{padding:12px 14px;border-right:2px solid var(--line)}
+.stats div:last-child{border-right:0}
+.stats b{display:block;font-size:17px;font-family:"JetBrains Mono",monospace}
+.stats span{font-size:12px;color:var(--muted)}
+.foot{margin-top:18px;color:var(--muted);font-size:13px;line-height:1.7;border:2px dashed var(--line2);background:var(--paper);padding:14px 16px;border-radius:12px}
+.foot code{font-family:"JetBrains Mono",monospace;background:var(--panel);padding:1px 5px;border-radius:4px}
+kbd{font-family:"JetBrains Mono",monospace;font-size:12px;border:1px solid var(--line2);padding:1px 5px;border-radius:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Plots <span>Lab</span></h1>
+      <p class="sub">Type any function — or build it with the on-screen calculator — and see it drawn instantly. 2D curves for <b>f(x)</b>, rotatable 3D surfaces for <b>f(x, y)</b>.</p>
+    </div>
+    <div class="badge">2D · 3D · Interactive</div>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Plot mode">
+    <button type="button" id="tab2d" class="active" data-action="mode2d">2D — f(x)</button>
+    <button type="button" id="tab3d" data-action="mode3d">3D — f(x, y)</button>
+  </div>
+
+  <div class="layout">
+    <!-- LEFT: input + calculator -->
+    <section class="card" aria-label="Function input and calculator">
+      <h2 id="fnTitle">Function of x</h2>
+      <p class="hint">Plots update live as you type or tap — no need to press Plot. In 2D you can add more functions and compare them in different colours. Inequalities work too: type <b>y &gt; x^2</b> or <b>x^2 + y^2 &lt; 4</b> and the solution region is shaded; in 3D an inequality is drawn as the flat region where it holds.</p>
+
+      <label>Expression</label>
+      <div id="fnList">
+        <div class="fn-row">
+          <span class="swatch" aria-hidden="true"></span>
+          <span class="expr-prefix">f(x) =</span>
+          <input class="fn-input" id="expr" value="sin(x) * exp(-x^2 / 6)" autocomplete="off" spellcheck="false" inputmode="none" aria-label="Function expression">
+        </div>
+      </div>
+      <button type="button" class="btn small" id="addFnBtn" data-action="addfn">+ Add another function</button>
+      <div id="okmsg" class="okmsg">✓ Plotted</div>
+
+      <label>Try an example</label>
+      <div class="chips" id="examples"></div>
+
+      <!-- CALCULATOR KEYPAD: tabbed + collapsible, one Plot key only -->
+      <div class="keypad" id="keypad" aria-label="On-screen math calculator keyboard">
+        <div class="keypad-title">
+          <strong>Calculator keypad</strong>
+          <button type="button" class="kp-collapse" id="kpToggle" data-action="kptoggle" aria-expanded="true">Hide ▴</button>
+        </div>
+        <div class="kp-body">
+          <div class="kp-tabs" role="tablist" aria-label="Keypad section">
+            <button type="button" class="kp-tab active" data-kptab="basic">Basic</button>
+            <button type="button" class="kp-tab" data-kptab="fn">Functions</button>
+            <button type="button" class="kp-tab" data-kptab="adv">Advanced</button>
+          </div>
+
+          <div class="kp-panel active" id="kp-basic">
+            <div class="kgrid">
+              <button type="button" class="kbtn var" data-ins="x">x</button>
+              <button type="button" class="kbtn var" id="yKey" data-ins="y" title="y — used in 3D mode">y</button>
+              <button type="button" class="kbtn" data-ins="(">(</button>
+              <button type="button" class="kbtn" data-ins=")">)</button>
+              <button type="button" class="kbtn danger" data-action="backspace">⌫ Del</button>
+
+              <button type="button" class="kbtn" data-ins="7">7</button>
+              <button type="button" class="kbtn" data-ins="8">8</button>
+              <button type="button" class="kbtn" data-ins="9">9</button>
+              <button type="button" class="kbtn op" data-ins="/">÷</button>
+              <button type="button" class="kbtn op" data-ins="^">xʸ ^</button>
+
+              <button type="button" class="kbtn" data-ins="4">4</button>
+              <button type="button" class="kbtn" data-ins="5">5</button>
+              <button type="button" class="kbtn" data-ins="6">6</button>
+              <button type="button" class="kbtn op" data-ins="*">×</button>
+              <button type="button" class="kbtn op" data-ins="^2">x²</button>
+
+              <button type="button" class="kbtn" data-ins="1">1</button>
+              <button type="button" class="kbtn" data-ins="2">2</button>
+              <button type="button" class="kbtn" data-ins="3">3</button>
+              <button type="button" class="kbtn op" data-ins="-">−</button>
+              <button type="button" class="kbtn op" data-ins="+">+</button>
+
+              <button type="button" class="kbtn" data-ins="0">0</button>
+              <button type="button" class="kbtn" data-ins=".">.</button>
+              <button type="button" class="kbtn op" data-ins="=">=</button>
+              <button type="button" class="kbtn op" data-ins="&lt;">&lt;</button>
+              <button type="button" class="kbtn op" data-ins="&gt;">&gt;</button>
+
+              <button type="button" class="kbtn op" data-ins="&lt;=">≤</button>
+              <button type="button" class="kbtn op" data-ins="&gt;=">≥</button>
+              <button type="button" class="kbtn danger" data-action="clear">C</button>
+              <button type="button" class="kbtn plotkey wide" data-action="plot">Plot</button>
+            </div>
+          </div>
+
+          <div class="kp-panel" id="kp-fn">
+            <div class="kgrid">
+              <button type="button" class="kbtn fn" data-ins="sin(">sin</button>
+              <button type="button" class="kbtn fn" data-ins="cos(">cos</button>
+              <button type="button" class="kbtn fn" data-ins="tan(">tan</button>
+              <button type="button" class="kbtn fn" data-ins="sqrt(">√</button>
+              <button type="button" class="kbtn fn" data-ins="abs(">|x|</button>
+              <button type="button" class="kbtn fn" data-ins="exp(">exp</button>
+              <button type="button" class="kbtn fn" data-ins="log(">ln</button>
+              <button type="button" class="kbtn fn" data-ins="log10(">log₁₀</button>
+              <button type="button" class="kbtn fn" data-ins="pi">π</button>
+              <button type="button" class="kbtn fn" data-ins="e">e</button>
+            </div>
+          </div>
+
+          <div class="kp-panel" id="kp-adv">
+            <div class="kgrid">
+              <button type="button" class="kbtn fn" data-ins="asin(">sin⁻¹</button>
+              <button type="button" class="kbtn fn" data-ins="acos(">cos⁻¹</button>
+              <button type="button" class="kbtn fn" data-ins="atan(">tan⁻¹</button>
+              <button type="button" class="kbtn fn" data-ins="sinh(">sinh</button>
+              <button type="button" class="kbtn fn" data-ins="cosh(">cosh</button>
+              <button type="button" class="kbtn fn" data-ins="tanh(">tanh</button>
+              <button type="button" class="kbtn fn" data-ins="floor(">floor</button>
+              <button type="button" class="kbtn fn" data-ins="ceil(">ceil</button>
+              <button type="button" class="kbtn fn only2d" id="intCurveBtn" data-action="intcurve" title="Draw the antiderivative curve F(x) = ∫ f(t) dt">∫ dx</button>
+              <button type="button" class="kbtn fn" data-action="intdef" title="Compute the definite integral over the current range">∫ₐᵇ</button>
+              <button type="button" class="kbtn fn only2d" id="derivBtn" data-action="deriv" title="Draw the first and second derivatives of the first function">f′ f″</button>
+            </div>
+            <p class="kp-note">Inverse trig and hyperbolic functions live here. <b>∫ dx</b> draws the antiderivative curve of the first function; <b>∫ₐᵇ</b> computes the definite integral over the range below (in 3D, the volume under the surface). <b>f′ f″</b> draws the first derivative (dashed) and second derivative (dash-dot) of the first function on the same plot.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- integral result sits directly under the keypad, where the ∫ keys are,
+           so its answer is on screen the moment a key is tapped -->
+      <div id="intResult" role="status"></div>
+
+      <label>Range — x</label>
+      <div class="range-grid">
+        <input id="xmin" type="number" step="any" value="-6" aria-label="x minimum">
+        <input id="xmax" type="number" step="any" value="6" aria-label="x maximum">
+      </div>
+      <div class="y-range">
+        <label>Range — y (3D)</label>
+        <div class="range-grid">
+          <input id="ymin" type="number" step="any" value="-3" aria-label="y minimum">
+          <input id="ymax" type="number" step="any" value="3" aria-label="y maximum">
+        </div>
+      </div>
+      <div class="checkrow" id="opts2d">
+        <label><input type="checkbox" id="optGrid" checked> Grid</label>
+        <label><input type="checkbox" id="optEqual"> Equal axes</label>
+      </div>
+      <div class="checkrow" id="opts3d" style="display:none">
+        <label><input type="checkbox" id="optWire"> Wireframe</label>
+        <label><input type="checkbox" id="optPlanes"> Coordinate planes</label>
+        <label><input type="checkbox" id="optSpin"> Auto-rotate</label>
+      </div>
+    </section>
+
+    <!-- RIGHT: plot -->
+    <section class="plot-card" aria-label="Plot">
+      <div class="plot-head">
+        <strong id="plotTitle">f(x) = sin(x) · exp(−x²/6)</strong>
+        <div class="plot-tools" id="tools2d">
+          <button type="button" class="btn small" data-action="zoomin">Zoom in</button>
+          <button type="button" class="btn small" data-action="zoomout">Zoom out</button>
+          <button type="button" class="btn small" data-action="resetview">Reset view</button>
+          <button type="button" class="btn small" data-action="export">Export PNG</button>
+        </div>
+        <div class="plot-tools" id="tools3d" style="display:none">
+          <button type="button" class="btn small" data-action="viewpersp">3D view</button>
+          <button type="button" class="btn small" data-action="viewtop">Top ↓</button>
+          <button type="button" class="btn small" data-action="viewfront">Front</button>
+          <button type="button" class="btn small" data-action="resetcam">Reset camera</button>
+          <button type="button" class="btn small" data-action="export">Export PNG</button>
+        </div>
+      </div>
+
+      <div id="canvas2dWrap">
+        <canvas id="canvas2d"></canvas>
+        <div id="readout">Move over the curve — x, f(x) appear here · drag to pan · scroll to zoom</div>
+      </div>
+      <div id="canvas3dWrap">
+        <canvas id="canvas3d"></canvas>
+        <div id="readout3d">Drag to rotate · scroll or pinch to zoom</div>
+      </div>
+
+      <div class="stats">
+        <div><b id="stat1">—</b><span id="stat1label">Points plotted</span></div>
+        <div><b id="stat2">—</b><span id="stat2label">Minimum f(x)</span></div>
+        <div><b id="stat3">—</b><span id="stat3label">Maximum f(x)</span></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="foot">
+    <strong>How to write functions:</strong> use <code>+ − * / ^</code> for operations (<code>^</code> is power, so <code>x^2</code> = x²), brackets <code>( )</code>, and functions
+    <code>sin cos tan asin acos atan sinh cosh tanh exp log log10 sqrt abs floor ceil</code>. Constants: <code>pi</code> and <code>e</code>.
+    Multiplication must be explicit: write <code>2*x</code>, not <code>2x</code>. Plots redraw live as you edit; the expression is stored in the page address (<code>?f=…</code>) so a link keeps your graph.
+    Inequalities shade their solution region: write <code>y &gt; x^2</code>, <code>y &lt;= sin(x)</code> or <code>x^2 + y^2 &lt; 4</code> in 2D (the ≤ and ≥ keys are on the keypad; a dashed border means a strict &lt; or &gt;), and in 3D an inequality is drawn as the flat region where it holds. The <code>f′ f″</code> key draws the first and second derivatives of the first function alongside it.
+    In 2D, drag to <strong>pan</strong>, scroll or pinch to <strong>zoom</strong>, and the dots on each curve mark its roots, minimum and maximum. In 3D, drag the surface to <strong>rotate</strong> it, scroll / pinch to zoom, double-tap it to reset the view.
+    On a computer you can also type in the box and press <kbd>Enter</kbd> to plot.
+  </div>
+</div>
+
+<script>
+var mode = '2d';
+var fns = [];              // compiled: [{f, ast, name, colorIdx, raw}]
+var fnAst = null;          // AST of first function (3D worker)
+var view2 = null;          // persistent 2D view {xmin,xmax,ymin,ymax}
+var curView = null;        // effective view used by the last draw
+var lastSeries = [];       // 2D samples per function [{pts,color,name}]
+var showIntCurve = false;  // draw antiderivative of first function
+var showDeriv = false;     // draw f′ and f″ of first function
+function isDark(){ return false; } /* page is fixed to a white light theme */
+var coarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+var FN_NAMES = ['f','g','h','p','q'];
+var FN_COLORS = [
+  {light:'#2f6bff', dark:'#8fb0ff'},
+  {light:'#e2483a', dark:'#ff8a7a'},
+  {light:'#1e9e4f', dark:'#5fd68a'},
+  {light:'#e07b00', dark:'#ffb35c'},
+  {light:'#0e7c86', dark:'#4fd1c5'}
+];
+function colorFor(i){ var c=FN_COLORS[i%FN_COLORS.length]; return isDark()?c.dark:c.light; }
+function plotBg(){ var v=getComputedStyle(document.documentElement).getPropertyValue('--plot-bg'); return v?v.trim():'#ffffff'; }
+
+/* ---------- expression parser: tokenizer + recursive-descent parser ----------
+   Errors carry a character position so the message can point at the
+   exact spot ("Expected ) at position 12"). No code is generated
+   from the user's text; the AST is walked by evalNode. */
+var FN_TABLE = {
+  sin: Math.sin, cos: Math.cos, tan: Math.tan,
+  asin: Math.asin, acos: Math.acos, atan: Math.atan,
+  sinh: Math.sinh, cosh: Math.cosh, tanh: Math.tanh,
+  exp: Math.exp, log: Math.log, log10: Math.log10,
+  sqrt: Math.sqrt, abs: Math.abs, floor: Math.floor, ceil: Math.ceil
+};
+function perr(msg, pos){ var e=new Error(msg); e.pos=(typeof pos==='number')?pos:null; return e; }
+function tokenize(s){
+  var tokens=[], i=0;
+  while(i<s.length){
+    var c=s.charAt(i);
+    if(c===' '||c==='\t'){ i++; continue; }
+    if((c>='0'&&c<='9')||c==='.'){
+      var start=i, num='';
+      while(i<s.length && ((s.charAt(i)>='0'&&s.charAt(i)<='9')||s.charAt(i)==='.')){ num+=s.charAt(i); i++; }
+      var val=parseFloat(num);
+      if(!isFinite(val)) throw perr('Bad number "'+num+'"', start);
+      tokens.push({t:'num', v:val, pos:start}); continue;
+    }
+    if(c>='a'&&c<='z'){
+      var st=i, name='';
+      while(i<s.length && ((s.charAt(i)>='a'&&s.charAt(i)<='z')||(s.charAt(i)>='0'&&s.charAt(i)<='9'))){ name+=s.charAt(i); i++; }
+      tokens.push({t:'id', v:name, pos:st}); continue;
+    }
+    if('+-*/%^(),'.indexOf(c)>-1){ tokens.push({t:'op', v:c, pos:i}); i++; continue; }
+    throw perr('Character "'+c+'" isn\'t allowed — use numbers, x, y, + − * / ^ ( ) and the listed functions', i);
+  }
+  tokens.push({t:'end', v:'', pos:s.length});
+  return tokens;
+}
+function parseTokens(tokens, vars){
+  var pos=0;
+  function peek(){ return tokens[pos]; }
+  function next(){ return tokens[pos++]; }
+  function parseExpr(){
+    var node=parseTerm();
+    while(peek().t==='op'&&(peek().v==='+'||peek().v==='-')){
+      var op=next().v; node={k:'bin', op:op, a:node, b:parseTerm()};
+    }
+    return node;
+  }
+  function parseTerm(){
+    var node=parseFactor();
+    while(peek().t==='op'&&(peek().v==='*'||peek().v==='/'||peek().v==='%')){
+      var op=next().v; node={k:'bin', op:op, a:node, b:parseFactor()};
+    }
+    return node;
+  }
+  function parseFactor(){ return parseUnary(); }
+  function parseUnary(){
+    if(peek().t==='op'&&peek().v==='-'){ next(); return {k:'neg', a:parseUnary()}; }
+    if(peek().t==='op'&&peek().v==='+'){ next(); return parseUnary(); }
+    return parsePower();
+  }
+  function parsePower(){
+    var base=parsePrimary();
+    if(peek().t==='op'&&peek().v==='^'){
+      next(); return {k:'bin', op:'^', a:base, b:parseUnary()};
+    }
+    return base;
+  }
+  function parsePrimary(){
+    var tk=next();
+    if(tk.t==='num') return {k:'num', v:tk.v};
+    if(tk.t==='op'&&tk.v==='('){
+      var inside=parseExpr();
+      if(!(peek().t==='op'&&peek().v===')')) throw perr('Expected )', peek().pos);
+      next(); return inside;
+    }
+    if(tk.t==='id'){
+      if(tk.v==='x') return {k:'var', v:'x'};
+      if(tk.v==='y'){
+        if(vars!=='xy') throw perr('This uses y on its own — in 2D, y belongs in an inequality like y > x^2; for a surface f(x, y) switch to the 3D tab', tk.pos);
+        return {k:'var', v:'y'};
+      }
+      if(tk.v==='pi') return {k:'num', v:Math.PI};
+      if(tk.v==='e') return {k:'num', v:Math.E};
+      if(Object.prototype.hasOwnProperty.call(FN_TABLE, tk.v)){
+        if(!(peek().t==='op'&&peek().v==='(')) throw perr('Function '+tk.v+' needs brackets, e.g. '+tk.v+'(x)', peek().pos);
+        next();
+        var arg=parseExpr();
+        if(!(peek().t==='op'&&peek().v===')')) throw perr('Expected ) after '+tk.v+'(...)', peek().pos);
+        next(); return {k:'call', name:tk.v, a:arg};
+      }
+      throw perr('Unknown name "'+tk.v+'"', tk.pos);
+    }
+    if(tk.t==='end') throw perr('Unexpected end of expression — something is missing', tk.pos);
+    throw perr('Unexpected "'+tk.v+'"', tk.pos);
+  }
+  var root=parseExpr();
+  if(peek().t!=='end') throw perr('Unexpected "'+peek().v+'" here — check brackets, and write 2*x not 2x', peek().pos);
+  return root;
+}
+function evalNode(node, x, y){
+  if(node.k==='num') return node.v;
+  if(node.k==='var') return node.v==='x' ? x : y;
+  if(node.k==='neg') return -evalNode(node.a, x, y);
+  if(node.k==='call') return FN_TABLE[node.name](evalNode(node.a, x, y));
+  var a=evalNode(node.a, x, y), b=evalNode(node.b, x, y);
+  if(node.op==='+') return a+b;
+  if(node.op==='-') return a-b;
+  if(node.op==='*') return a*b;
+  if(node.op==='/') return a/b;
+  if(node.op==='%') return a%b;
+  if(node.op==='^') return Math.pow(a,b);
+  return NaN;
+}
+function compile(exprRaw, vars){
+  var s=(exprRaw||'').trim().toLowerCase();
+  if(!s) throw perr('The box is empty — type a function or tap the calculator keys.', null);
+  s=s.replace(/π/g,'pi').replace(/·/g,'*').replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-');
+  var ast=parseTokens(tokenize(s), vars);
+  var f = vars==='xy'
+    ? function(x,y){ return evalNode(ast, x, y); }
+    : function(x){ return evalNode(ast, x, 0); };
+  var t = vars==='xy' ? f(0.3,0.7) : f(0.3);
+  if(typeof t!=='number') throw perr('That expression doesn\'t return a number.', null);
+  return {f:f, ast:ast};
+}
+function fmt(n){ if(!isFinite(n)) return '—'; return (Math.abs(n)>=1000|| (Math.abs(n)<0.001&&n!==0)) ? n.toExponential(2) : ''+(Math.round(n*10000)/10000); }
+
+/* ---------- inequalities: "lhs <op> rhs" with op < <= > >= ----------
+   Detected before compiling, because < and > are not expression
+   tokens. Each side is then compiled on its own (y allowed). */
+function splitIneq(raw){
+  var s=(raw||'').replace(/≤/g,'<=').replace(/≥/g,'>=');
+  var idx=-1, op=null;
+  for(var i=0;i<s.length;i++){
+    var c=s.charAt(i);
+    if(c==='<'||c==='>'){
+      if(s.charAt(i+1)==='='){ op=c+'='; } else { op=c; }
+      idx=i; break;
+    }
+  }
+  if(idx<0) return null;
+  var lhs=s.slice(0,idx), rhs=s.slice(idx+op.length);
+  if(/[<>=]/.test(rhs)) throw perr('Only one inequality sign is supported per expression', null);
+  if(!lhs.trim()||!rhs.trim()) throw perr('The inequality needs something on both sides of "'+op+'"', null);
+  return {lhs:lhs, rhs:rhs, op:op};
+}
+function flipOp(op){ return op==='<' ? '>' : op==='>' ? '<' : op==='<=' ? '>=' : '<='; }
+function normSide(s){ return (s||'').toLowerCase().replace(/\s+/g,''); }
+function ineqTest(e, x, y){
+  var a, b;
+  try{ a=e.lf(x,y); b=e.rf(x,y); }catch(err){ return false; }
+  if(typeof a!=='number'||typeof b!=='number'||!isFinite(a)||!isFinite(b)) return false;
+  if(e.op==='<') return a<b;
+  if(e.op==='<=') return a<=b;
+  if(e.op==='>') return a>b;
+  return a>=b;
+}
+
+/* ---------- function rows (multiple functions in 2D) ---------- */
+var fnListEl = document.getElementById('fnList');
+var activeInput = document.getElementById('expr');
+function rowInputs(){ return Array.prototype.slice.call(fnListEl.querySelectorAll('.fn-input')); }
+function firstInput(){ return document.getElementById('expr'); }
+function refreshRows(){
+  var rows=fnListEl.querySelectorAll('.fn-row');
+  Array.prototype.forEach.call(rows, function(row, i){
+    var sw=row.querySelector('.swatch'); if(sw) sw.style.background=colorFor(i);
+    var pre=row.querySelector('.expr-prefix');
+    if(pre) pre.textContent = FN_NAMES[i%FN_NAMES.length] + (mode==='3d' && i===0 ? '(x, y) =' : '(x) =');
+    row.classList.toggle('fn-extra', i>0);
+    var inp=row.querySelector('.fn-input');
+    if(inp) inp.setAttribute('aria-label', 'Function ' + FN_NAMES[i%FN_NAMES.length] + ' expression');
+  });
+}
+function addFnRow(value){
+  var rows=fnListEl.querySelectorAll('.fn-row');
+  if(rows.length>=FN_NAMES.length) return null;
+  var row=document.createElement('div'); row.className='fn-row fn-extra';
+  var sw=document.createElement('span'); sw.className='swatch'; sw.setAttribute('aria-hidden','true');
+  var pre=document.createElement('span'); pre.className='expr-prefix';
+  var inp=document.createElement('input'); inp.className='fn-input'; inp.value=value||'';
+  inp.setAttribute('autocomplete','off'); inp.setAttribute('spellcheck','false'); inp.setAttribute('inputmode','none');
+  var rm=document.createElement('button'); rm.type='button'; rm.className='fn-remove'; rm.setAttribute('data-action','removefn');
+  rm.setAttribute('aria-label','Remove this function'); rm.textContent='✕';
+  row.appendChild(sw); row.appendChild(pre); row.appendChild(inp); row.appendChild(rm);
+  fnListEl.appendChild(row);
+  wireFnInput(inp);
+  refreshRows();
+  return inp;
+}
+function wireFnInput(inp){
+  if(coarsePointer) inp.readOnly=true;
+  inp.addEventListener('focus', function(){ activeInput=inp; });
+  inp.addEventListener('pointerdown', function(e){
+    if(e.pointerType==='touch' || e.pointerType==='pen'){ inp.readOnly=true; }
+    activeInput=inp;
+  });
+  inp.addEventListener('blur', function(){ if(!coarsePointer) inp.readOnly=false; });
+  inp.addEventListener('keydown', function(e){ if(e.key==='Enter'){ plot(true); } });
+  inp.addEventListener('input', function(){ hideMsg(); schedulePlot(false); });
+}
+wireFnInput(firstInput());
+fnListEl.addEventListener('pointerdown', function(e){
+  if(e.target && e.target.classList && e.target.classList.contains('fn-input')) activeInput=e.target;
+});
+
+/* keypad editing acts on the active (last-focused) function box */
+function targetInput(){ return (activeInput && document.body.contains(activeInput)) ? activeInput : firstInput(); }
+function ins(txt){
+  var el=targetInput(), start=el.selectionStart!=null?el.selectionStart:el.value.length, end=el.selectionEnd!=null?el.selectionEnd:start;
+  el.value = el.value.slice(0,start) + txt + el.value.slice(end);
+  var pos = start + txt.length;
+  el.focus(); try{ el.setSelectionRange(pos,pos); }catch(e){}
+  activeInput=el;
+  hideMsg(); schedulePlot(false);
+}
+function backspace(){
+  var el=targetInput(), start=el.selectionStart!=null?el.selectionStart:el.value.length, end=el.selectionEnd!=null?el.selectionEnd:start;
+  if(start===end && start>0){ el.value=el.value.slice(0,start-1)+el.value.slice(start); el.focus(); try{ el.setSelectionRange(start-1,start-1); }catch(e){} }
+  else if(start!==end){ el.value=el.value.slice(0,start)+el.value.slice(end); el.focus(); try{ el.setSelectionRange(start,start); }catch(e){} }
+  activeInput=el; hideMsg(); schedulePlot(false);
+}
+function clearExpr(){ var el=targetInput(); el.value=''; el.focus(); activeInput=el; hideMsg(); schedulePlot(false); }
+function setInputState(inp, state){
+  if(!inp) return;
+  inp.classList.remove('invalid'); inp.classList.remove('valid');
+  if(state) inp.classList.add(state);
+}
+function clearInputStates(){
+  rowInputs().forEach(function(inp){ setInputState(inp, null); });
+}
+function hideMsg(){ document.getElementById('okmsg').className='okmsg'; clearInputStates(); }
+function showErr(e, raw, el){
+  /* no error box: the offending expression box itself lights up red */
+  setInputState(el || firstInput(), 'invalid');
+  document.getElementById('okmsg').className='okmsg';
+}
+function showOk(){
+  document.getElementById('okmsg').className='okmsg show';
+  rowInputs().forEach(function(inp){ if(inp.value.trim()) setInputState(inp, 'valid'); });
+}
+
+/* ---------- live plotting (debounced) ---------- */
+var plotTimer=null, plotReset=false;
+function schedulePlot(resetView){
+  if(resetView) plotReset=true;
+  clearTimeout(plotTimer);
+  plotTimer=setTimeout(function(){ var r=plotReset; plotReset=false; plot(r); }, 500);
+}
+
+/* ---------- share state in the URL: ?f=...&f2=...&m=3d ---------- */
+function syncURL(){
+  try{
+    var q=new URLSearchParams();
+    var inputs=rowInputs();
+    var used = mode==='3d' ? inputs.slice(0,1) : inputs;
+    used.forEach(function(inp, i){
+      var v=inp.value.trim();
+      if(v) q.set(i===0?'f':'f'+(i+1), v);
+    });
+    if(mode==='3d') q.set('m','3d');
+    history.replaceState(null, '', '?' + q.toString());
+  }catch(e){ /* sandboxed frames may refuse URL writes; plotting still works */ }
+}
+function readBoot(){
+  try{
+    var q=new URLSearchParams(window.location.search);
+    var exprs=[];
+    if(q.get('f')) exprs.push(q.get('f'));
+    for(var i=2;i<=FN_NAMES.length;i++){ if(q.get('f'+i)) exprs.push(q.get('f'+i)); }
+    if(!exprs.length && q.get('m')!=='3d') return null;
+    return {mode: q.get('m')==='3d' ? '3d' : '2d', exprs: exprs};
+  }catch(e){ return null; }
+}
+
+/* ---------- button wiring ----------
+   Buttons fire ONCE, on click. The keypad additionally swallows
+   mousedown (preventDefault only — it never inserts) so a mouse or
+   touch press doesn't move focus/caret out of the expression box.
+   Handling both mousedown and click was what duplicated every
+   keypad character. */
+function closestBtn(t){
+  while(t && t!==document.body){ if(t.tagName==='BUTTON') return t; t=t.parentNode; }
+  return null;
+}
+function handleBtn(b){
+  if(!b || b.disabled) return;
+  if(b.hasAttribute('data-kptab')){ setKpTab(b.getAttribute('data-kptab')); return; }
+  if(b.hasAttribute('data-ins')){ ins(b.getAttribute('data-ins')); return; }
+  if(b.hasAttribute('data-example')){
+    firstInput().value=b.getAttribute('data-example'); activeInput=firstInput(); plot(true); return;
+  }
+  var act=b.getAttribute('data-action');
+  if(act==='plot') plot(false);
+  else if(act==='backspace') backspace();
+  else if(act==='clear') clearExpr();
+  else if(act==='addfn'){ var inp=addFnRow(''); if(inp){ inp.focus(); activeInput=inp; } }
+  else if(act==='removefn'){
+    var row=b; while(row && !(row.classList && row.classList.contains('fn-row'))) row=row.parentNode;
+    if(row && row.parentNode) row.parentNode.removeChild(row);
+    refreshRows(); plot(false);
+  }
+  else if(act==='kptoggle') toggleKeypad();
+  else if(act==='mode2d') setMode('2d');
+  else if(act==='mode3d') setMode('3d');
+  else if(act==='zoomin') zoom2d(0.7);
+  else if(act==='zoomout') zoom2d(1.4);
+  else if(act==='resetview') plot(true);
+  else if(act==='export') exportPNG();
+  else if(act==='intcurve') toggleIntCurve();
+  else if(act==='deriv') toggleDeriv();
+  else if(act==='intdef') definiteIntegral();
+  else if(act==='viewpersp') view3d('persp');
+  else if(act==='viewtop') view3d('top');
+  else if(act==='viewfront') view3d('front');
+  else if(act==='resetcam') resetCam();
+}
+document.addEventListener('click', function(e){ handleBtn(closestBtn(e.target)); });
+var keypadEl = document.getElementById('keypad');
+keypadEl.addEventListener('mousedown', function(e){
+  if(closestBtn(e.target)) e.preventDefault();   // keep caret in the box; click does the work, once
+});
+function setKpTab(name){
+  Array.prototype.forEach.call(document.querySelectorAll('.kp-tab'), function(t){
+    t.classList.toggle('active', t.getAttribute('data-kptab')===name);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.kp-panel'), function(p){
+    p.classList.toggle('active', p.id==='kp-'+name);
+  });
+}
+function toggleKeypad(){
+  var kp=keypadEl, btn=document.getElementById('kpToggle');
+  var collapsed=kp.classList.toggle('collapsed');
+  btn.textContent = collapsed ? 'Show ▾' : 'Hide ▴';
+  btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+}
+document.getElementById('optGrid').addEventListener('change', function(){ draw2D(); });
+document.getElementById('optEqual').addEventListener('change', function(){ draw2D(); });
+document.getElementById('optWire').addEventListener('change', function(){ draw3D(); });
+document.getElementById('optPlanes').addEventListener('change', function(){ draw3D(); });
+['xmin','xmax','ymin','ymax'].forEach(function(id){
+  document.getElementById(id).addEventListener('input', function(){ schedulePlot(true); });
+});
+
+/* ---------- examples ---------- */
+var EX = {
+  '2d': ['sin(x)','x^2','x^3 - 3*x','exp(-x^2)','sin(x) * exp(-x^2 / 6)','log(x)','sqrt(x)','1 / (1 + x^2)','abs(sin(x))','tan(x)','y > x^2','y <= sin(x)','x^2 + y^2 < 4'],
+  '3d': ['sin(x) * cos(y)','x^2 + y^2','exp(-(x^2 + y^2))','sin(sqrt(x^2 + y^2))','x^2 - y^2','cos(x) * cos(y)','sin(x + y)','1 / (1 + x^2 + y^2)','x^2 + y^2 <= 4','sin(x) * cos(y) > 0']
+};
+var DEFAULTS = {'2d':'sin(x) * exp(-x^2 / 6)','3d':'sin(x) * cos(y)'};
+function renderExamples(){
+  var box=document.getElementById('examples'); box.innerHTML='';
+  EX[mode].forEach(function(ex){
+    var b=document.createElement('button'); b.type='button'; b.className='chip'; b.textContent=ex;
+    b.setAttribute('data-example', ex);
+    box.appendChild(b);
+  });
+}
+
+/* ---------- mode ---------- */
+function setMode(m){
+  mode=m;
+  document.body.classList.toggle('mode3d', m==='3d');
+  document.getElementById('tab2d').classList.toggle('active', m==='2d');
+  document.getElementById('tab3d').classList.toggle('active', m==='3d');
+  document.getElementById('fnTitle').textContent = m==='3d' ? 'Function of x and y — a surface' : 'Function of x — a curve';
+  document.getElementById('tools2d').style.display = m==='2d' ? 'flex':'none';
+  document.getElementById('tools3d').style.display = m==='3d' ? 'flex':'none';
+  document.getElementById('opts2d').style.display = m==='2d' ? 'flex':'none';
+  document.getElementById('opts3d').style.display = m==='3d' ? 'flex':'none';
+  document.getElementById('stat1label').textContent = m==='3d' ? 'Grid points' : 'Points plotted';
+  document.getElementById('stat2label').textContent = m==='3d' ? 'Minimum f(x, y)' : 'Minimum f(x)';
+  document.getElementById('stat3label').textContent = m==='3d' ? 'Maximum f(x, y)' : 'Maximum f(x)';
+  document.getElementById('yKey').disabled = false;
+  document.getElementById('yKey').title = m==='2d' ? 'y — used in inequalities like y > x^2' : 'y — used in 3D mode';
+  document.getElementById('intResult').className='';
+  if(m==='3d'){ document.getElementById('xmin').value=-3; document.getElementById('xmax').value=3; }
+  else { document.getElementById('xmin').value=-6; document.getElementById('xmax').value=6; }
+  firstInput().value = DEFAULTS[m];
+  view2=null;
+  refreshRows();
+  renderExamples();
+  plot(true);
+}
+
+/* ---------- ranges ---------- */
+function getRange(idA,idB,defA,defB){
+  var a=parseFloat(document.getElementById(idA).value), b=parseFloat(document.getElementById(idB).value);
+  if(!isFinite(a)) a=defA; if(!isFinite(b)) b=defB;
+  if(a>=b){ var t=a; a=b-1; b=t+1; if(a>=b){a=defA;b=defB;} }
+  return [a,b];
+}
+
+/* ---------- main plot dispatcher ---------- */
+function plot(resetView){
+  var inputs=rowInputs();
+  var used = mode==='3d' ? inputs.slice(0,1) : inputs;
+  var compiled=[], firstErr=null, firstRaw='', firstErrEl=null;
+  used.forEach(function(inp, i){
+    var raw=inp.value;
+    if(!raw.trim()){ setInputState(inp, null); return; }
+    try{
+      var inq=splitIneq(raw);
+      if(inq){
+        var cl=compile(inq.lhs,'xy'), cr=compile(inq.rhs,'xy');
+        var ent={ineq:true, op:inq.op, lf:cl.f, rf:cr.f, f:null, ast:null,
+                 name:FN_NAMES[i%FN_NAMES.length], colorIdx:i, raw:raw};
+        if(mode==='2d'){
+          // "y <op> expr" (or flipped) gets a real boundary curve;
+          // anything else is shaded as an implicit region
+          if(normSide(inq.lhs)==='y'){ ent.yForm=true; ent.bf=(function(g){ return function(x){ return g(x,0); }; })(cr.f); }
+          else if(normSide(inq.rhs)==='y'){ ent.yForm=true; ent.op=flipOp(inq.op); ent.bf=(function(g){ return function(x){ return g(x,0); }; })(cl.f); }
+          if(ent.yForm) ent.f=ent.bf;
+        }
+        compiled.push(ent);
+      } else {
+        var c=compile(raw, mode==='3d' ? 'xy' : 'x');
+        compiled.push({f:c.f, ast:c.ast, name:FN_NAMES[i%FN_NAMES.length], colorIdx:i, raw:raw});
+      }
+      setInputState(inp, 'valid');
+    }catch(e){ setInputState(inp, 'invalid'); if(!firstErr){ firstErr=e; firstRaw=raw; firstErrEl=inp; } }
+  });
+  if(firstErr){ showErr(firstErr, firstRaw.trim(), firstErrEl); return; }
+  if(!compiled.length){ showErr(perr('The box is empty — type a function or tap the calculator keys.', null), '', used[0]); return; }
+  fns=compiled;
+  fnAst=compiled[0].ast;
+  var titleParts=compiled.map(function(c){
+    if(c.ineq) return c.raw;
+    return c.name + (mode==='3d' ? '(x, y) = ' : '(x) = ') + c.raw;
+  });
+  document.getElementById('plotTitle').textContent = titleParts.join('    ');
+  showOk();
+  syncURL();
+  if(mode==='2d'){
+    if(resetView || !view2) fitView2();
+    draw2D();
+  } else {
+    if(compiled[0].ineq) buildIneqSurface(); else buildSurface();
+  }
+}
+function sampleFn(f, x0, x1, N){
+  var pts=[], mn=Infinity, mx=-Infinity;
+  for(var i=0;i<=N;i++){
+    var x=x0+(x1-x0)*i/N, y;
+    try{ y=f(x); }catch(e){ y=NaN; }
+    if(typeof y!=='number'||!isFinite(y)) y=null;
+    else { if(y<mn)mn=y; if(y>mx)mx=y; }
+    pts.push({x:x,y:y});
+  }
+  return {pts:pts, mn:mn, mx:mx};
+}
+function cumulative(pts){
+  // trapezoid accumulation: F(x) = integral from pts[0].x to x
+  var out=[], acc=0;
+  for(var i=0;i<pts.length;i++){
+    if(i>0){
+      var a=pts[i-1], b=pts[i];
+      if(a.y!==null && b.y!==null) acc += (b.x-a.x)*(a.y+b.y)/2;
+    }
+    out.push({x:pts[i].x, y:(pts[i].y===null?null:acc)});
+  }
+  return out;
+}
+function derivSeries(pts){
+  // numeric f′ and f″ from evenly spaced samples (central differences)
+  var d1=[], d2=[], n=pts.length;
+  if(n<3) return {d1:d1, d2:d2};
+  var h=pts[1].x-pts[0].x;
+  for(var i=0;i<n;i++){
+    var v1=null, v2=null;
+    if(i>0 && i<n-1){
+      var a=pts[i-1], b=pts[i], c=pts[i+1];
+      if(a.y!==null && b.y!==null && c.y!==null){
+        v1=(c.y-a.y)/(2*h);
+        v2=(c.y-2*b.y+a.y)/(h*h);
+      }
+    }
+    d1.push({x:pts[i].x, y:v1});
+    d2.push({x:pts[i].x, y:v2});
+  }
+  return {d1:d1, d2:d2};
+}
+function fitView2(){
+  var xr=getRange('xmin','xmax',-6,6);
+  var mn=Infinity, mx=-Infinity;
+  fns.forEach(function(c){
+    if(!c.f) return;
+    var s=sampleFn(c.f, xr[0], xr[1], 400);
+    if(s.mn<mn)mn=s.mn; if(s.mx>mx)mx=s.mx;
+    if(showIntCurve && c===fns[0]){
+      var cum=cumulative(s.pts);
+      cum.forEach(function(p){ if(p.y!==null){ if(p.y<mn)mn=p.y; if(p.y>mx)mx=p.y; } });
+    }
+    if(showDeriv && c===fns[0] && !c.ineq){
+      var dv=derivSeries(s.pts);
+      dv.d1.concat(dv.d2).forEach(function(p){ if(p.y!==null){ if(p.y<mn)mn=p.y; if(p.y>mx)mx=p.y; } });
+    }
+  });
+  var ymin, ymax;
+  if(isFinite(mn)&&isFinite(mx)){
+    if(mx-mn<1e-9){ ymin=mn-1; ymax=mx+1; }
+    else { var pad=(mx-mn)*0.18; ymin=mn-pad; ymax=mx+pad; }
+    ymin=Math.min(ymin,0); ymax=Math.max(ymax,0);
+  } else { ymin=-4; ymax=4; }
+  view2={xmin:xr[0], xmax:xr[1], ymin:ymin, ymax:ymax};
+}
+
+/* ---------- integrals ---------- */
+function showIntBox(text){
+  var box=document.getElementById('intResult');
+  box.textContent=text;
+  box.className='show';
+  // bring the answer to the user: on a phone it used to appear far below
+  // the keypad, off-screen, so the tap looked like it did nothing
+  if(box.scrollIntoView){
+    try{ box.scrollIntoView({block:'nearest', behavior:'smooth'}); }
+    catch(e){ try{ box.scrollIntoView(); }catch(e2){} }
+  }
+}
+function snapZero(v){ return Math.abs(v)<1e-9 ? 0 : v; }
+function toggleIntCurve(){
+  if(!fns.length){ plot(false); if(!fns.length) return; }
+  if(fns[0].ineq){ showIntBox('∫ works on plain functions — the first expression is an inequality. Put a plain function (like sin(x)) in the first row to use the integral keys.'); return; }
+  showIntCurve=!showIntCurve;
+  document.getElementById('intCurveBtn').classList.toggle('on', showIntCurve);
+  var box=document.getElementById('intResult');
+  if(mode==='2d'){
+    fitView2(); draw2D();
+    if(showIntCurve){
+      var xr=getRange('xmin','xmax',-6,6);
+      var fv=snapZero(simpson(fns[0].f, xr[0], xr[1], 2000));
+      showIntBox('F(x) = ∫ f(t) dt is drawn on the plot as the dashed curve.\nF('+fmt(xr[1])+') − F('+fmt(xr[0])+') ≈ '+fmt(fv));
+      // on the stacked phone layout the plot sits far above the keypad:
+      // take the user to the curve so they see it appear
+      if(window.innerWidth<=900){
+        var wrap=document.getElementById('canvas2dWrap');
+        if(wrap && wrap.scrollIntoView){ try{ wrap.scrollIntoView({block:'center', behavior:'smooth'}); }catch(e){} }
+      }
+    } else if(box.textContent.indexOf('F(x) =')===0){
+      box.className=''; box.textContent='';
+    }
+  }
+}
+function toggleDeriv(){
+  if(mode!=='2d') return;
+  if(!fns.length){ plot(false); if(!fns.length) return; }
+  if(fns[0].ineq){ showIntBox('Derivatives need a plain function — the first expression is an inequality. Put a plain function (like sin(x)) in the first row, then tap f′ f″ again.'); return; }
+  showDeriv=!showDeriv;
+  document.getElementById('derivBtn').classList.toggle('on', showDeriv);
+  var box=document.getElementById('intResult');
+  if(showDeriv){
+    fitView2(); draw2D();
+    showIntBox('Dashed curve = f′(x), the first derivative.\nDash-dot curve = f″(x), the second derivative.\nBoth are computed numerically from f — where f′ crosses zero, f has a min or max; where f″ changes sign, f changes concavity.');
+    if(window.innerWidth<=900){
+      var wrap=document.getElementById('canvas2dWrap');
+      if(wrap && wrap.scrollIntoView){ try{ wrap.scrollIntoView({block:'center', behavior:'smooth'}); }catch(e){} }
+    }
+  } else if(box.textContent.indexOf('Dashed curve =')===0){
+    box.className=''; box.textContent='';
+    fitView2(); draw2D();
+  } else {
+    fitView2(); draw2D();
+  }
+}
+function simpson(f, a, b, N){
+  if(N%2) N++;
+  var h=(b-a)/N, sum=0;
+  for(var i=0;i<=N;i++){
+    var x=a+h*i, y;
+    try{ y=f(x); }catch(e){ y=NaN; }
+    if(typeof y!=='number'||!isFinite(y)) y=0;
+    var w=(i===0||i===N)?1:(i%2?4:2);
+    sum+=w*y;
+  }
+  return sum*h/3;
+}
+function definiteIntegral(){
+  var box=document.getElementById('intResult');
+  if(!fns.length){
+    plot(false);
+    if(!fns.length){
+      showIntBox('Nothing to integrate yet — the expression box is empty or has an error (it glows red). Fix it, then tap ∫ₐᵇ again.');
+      return;
+    }
+  }
+  var lines=[];
+  if(mode==='2d'){
+    var xr=getRange('xmin','xmax',-6,6);
+    fns.forEach(function(c){
+      if(!c.f || c.ineq) return;
+      lines.push('∫ from '+fmt(xr[0])+' to '+fmt(xr[1])+'  '+c.name+'(x) dx  ≈  '+fmt(snapZero(simpson(c.f, xr[0], xr[1], 2000))));
+    });
+    if(!lines.length) lines.push('Nothing to integrate — inequalities shade a region instead. Put a plain function in a row to integrate it.');
+  } else if(fns[0].ineq){
+    lines.push('In 3D, ∫ₐᵇ gives the volume under a surface — the current expression is an inequality (drawn as a flat region), so there is no volume to compute.');
+  } else {
+    var xr2=getRange('xmin','xmax',-3,3), yr2=getRange('ymin','ymax',-3,3);
+    var f=fns[0].f, N=90, hx=(xr2[1]-xr2[0])/N, hy=(yr2[1]-yr2[0])/N, sum=0;
+    function wgt(i){ return (i===0||i===N)?1:(i%2?4:2); }
+    for(var j=0;j<=N;j++){
+      for(var i=0;i<=N;i++){
+        var z; try{ z=f(xr2[0]+hx*i, yr2[0]+hy*j); }catch(e){ z=NaN; }
+        if(typeof z!=='number'||!isFinite(z)) z=0;
+        sum+=wgt(i)*wgt(j)*z;
+      }
+    }
+    lines.push('∬ f(x, y) dA over x∈['+fmt(xr2[0])+', '+fmt(xr2[1])+'], y∈['+fmt(yr2[0])+', '+fmt(yr2[1])+']  ≈  '+fmt(snapZero(sum*hx*hy/9))+'   (volume under the surface)');
+  }
+  showIntBox(lines.join('\n'));
+}
+
+/* ---------- export PNG ---------- */
+function exportPNG(){
+  var c = mode==='3d' ? document.getElementById('canvas3d') : document.getElementById('canvas2d');
+  if(mode==='3d') draw3D(); else draw2D();
+  if(c.toBlob){
+    c.toBlob(function(blob){
+      if(!blob) return;
+      var a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);
+      a.download='plots-lab-'+mode+'.png';
+      document.body.appendChild(a); a.click();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 400);
+    }, 'image/png');
+  } else {
+    var a2=document.createElement('a');
+    a2.href=c.toDataURL('image/png'); a2.download='plots-lab-'+mode+'.png';
+    document.body.appendChild(a2); a2.click(); a2.remove();
+  }
+}
+</script>
+
+<script>
+/* ================= 2D ================= */
+var cvs=document.getElementById('canvas2d'), ctx=cvs.getContext('2d');
+var PAD2={l:18, r:18, t:14, b:16};
+function sizeCanvas(){
+  var r=cvs.getBoundingClientRect(), dpr=window.devicePixelRatio||1;
+  cvs.width=Math.max(300,r.width)*dpr; cvs.height=(r.height||560)*dpr;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {w:r.width, h:r.height||560};
+}
+function niceStep(span, target){
+  var raw=span/target, mag=Math.pow(10, Math.floor(Math.log10(raw))), norm=raw/mag;
+  var step = norm<1.5?1 : norm<3.5?2 : norm<7.5?5 : 10;
+  return step*mag;
+}
+function haloText(text, x, y, align){
+  ctx.save();
+  ctx.font='11px Inter, sans-serif';
+  ctx.textAlign=align||'center';
+  ctx.lineWidth=4; ctx.lineJoin='round';
+  ctx.strokeStyle=plotBg();
+  ctx.strokeText(text, x, y);
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+function drawMarker(px, py, color, label, labelAbove){
+  ctx.save();
+  ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI*2);
+  ctx.fillStyle=color; ctx.fill();
+  ctx.lineWidth=2.2; ctx.strokeStyle=plotBg(); ctx.stroke();
+  if(label){
+    ctx.font='600 11px "JetBrains Mono", monospace';
+    ctx.textAlign='center'; ctx.lineWidth=4; ctx.lineJoin='round';
+    ctx.strokeStyle=plotBg();
+    var ly = labelAbove ? py-11 : py+17;
+    ctx.strokeText(label, px, ly);
+    ctx.fillStyle=color; ctx.fillText(label, px, ly);
+  }
+  ctx.restore();
+}
+function findRoot(f, a, b, fa){
+  // bisection on a sign-change bracket
+  for(var i=0;i<48;i++){
+    var m=(a+b)/2, fm;
+    try{ fm=f(m); }catch(e){ return m; }
+    if(!isFinite(fm)) return m;
+    if((fa<0 && fm<0)||(fa>0 && fm>0)){ a=m; fa=fm; } else b=m;
+  }
+  return (a+b)/2;
+}
+/* Inequality regions are shaded into a cached offscreen layer,
+   recomputed only when the view, size or expressions change —
+   hover redraws then stay cheap even for implicit regions. */
+var regionCache={key:null, cvs:null};
+function renderRegionLayer(W, H, v, ineqs){
+  var key=[v.xmin,v.xmax,v.ymin,v.ymax,W,H,window.devicePixelRatio||1].join('|')
+    + ineqs.map(function(e){ return e.raw+'#'+e.colorIdx; }).join(';');
+  if(regionCache.key===key && regionCache.cvs) return regionCache.cvs;
+  var dpr=window.devicePixelRatio||1;
+  var off=document.createElement('canvas');
+  off.width=Math.max(2,Math.round(W*dpr)); off.height=Math.max(2,Math.round(H*dpr));
+  var o=off.getContext('2d'); o.setTransform(dpr,0,0,dpr,0,0);
+  var iw2=W-PAD2.l-PAD2.r, ih2=H-PAD2.t-PAD2.b;
+  function oY(y){ return PAD2.t + ih2 - (y-v.ymin)/(v.ymax-v.ymin)*ih2; }
+  ineqs.forEach(function(e){
+    o.fillStyle=colorFor(e.colorIdx);
+    if(e.yForm){
+      // shade between the boundary curve and the top/bottom edge, per column
+      o.globalAlpha=0.20;
+      var step=2;
+      for(var px=PAD2.l; px<PAD2.l+iw2; px+=step){
+        var x=v.xmin+(px-PAD2.l)/iw2*(v.xmax-v.xmin), yb;
+        try{ yb=e.bf(x); }catch(err){ yb=NaN; }
+        if(typeof yb!=='number'||!isFinite(yb)) continue;
+        var py=oY(yb);
+        if(e.op==='>'||e.op==='>='){
+          var hgt=Math.min(py,PAD2.t+ih2)-PAD2.t;
+          if(hgt>0) o.fillRect(px, PAD2.t, step, hgt);
+        } else {
+          var top2=Math.max(py,PAD2.t), h2=PAD2.t+ih2-top2;
+          if(h2>0) o.fillRect(px, top2, step, h2);
+        }
+      }
+    } else {
+      // implicit region (e.g. x^2 + y^2 < 4): test each cell centre
+      o.globalAlpha=0.32;
+      var cell=4;
+      for(var cxp=PAD2.l; cxp<PAD2.l+iw2; cxp+=cell){
+        for(var cyp=PAD2.t; cyp<PAD2.t+ih2; cyp+=cell){
+          var dx=v.xmin+(cxp+cell/2-PAD2.l)/iw2*(v.xmax-v.xmin);
+          var dy=v.ymax-(cyp+cell/2-PAD2.t)/ih2*(v.ymax-v.ymin);
+          if(ineqTest(e, dx, dy)) o.fillRect(cxp, cyp, cell, cell);
+        }
+      }
+    }
+    o.globalAlpha=1;
+  });
+  regionCache={key:key, cvs:off};
+  return off;
+}
+function draw2D(){
+  if(mode!=='2d' || !fns.length || !view2) return;
+  var dims=sizeCanvas(), W=dims.w, H=dims.h;
+  var v={xmin:view2.xmin, xmax:view2.xmax, ymin:view2.ymin, ymax:view2.ymax};
+  if(document.getElementById('optEqual').checked){
+    var xc=(v.xmin+v.xmax)/2, yc=(v.ymin+v.ymax)/2;
+    var iw=W-PAD2.l-PAD2.r, ih=H-PAD2.t-PAD2.b;
+    var unit=Math.max((v.xmax-v.xmin)/iw,(v.ymax-v.ymin)/ih);
+    v.xmin=xc-unit*iw/2; v.xmax=xc+unit*iw/2; v.ymin=yc-unit*ih/2; v.ymax=yc+unit*ih/2;
+  }
+  curView=v;
+  var dark=isDark();
+  var minorCol=dark?'#232936':'#e7f0ff', gridCol=dark?'#2c3342':'#d2e2fc', axisCol=dark?'#8a94a3':'#5b7cc0', txtCol=dark?'#c3d4f5':'#42568a';
+  ctx.fillStyle=plotBg(); ctx.fillRect(0,0,W,H);
+  var iw2=W-PAD2.l-PAD2.r, ih2=H-PAD2.t-PAD2.b;
+  function X(x){ return PAD2.l + (x-v.xmin)/(v.xmax-v.xmin)*iw2; }
+  function Y(y){ return PAD2.t + ih2 - (y-v.ymin)/(v.ymax-v.ymin)*ih2; }
+  cvs._X=X; cvs._Y=Y;
+  // graph-paper grid inside the padded plot area
+  if(document.getElementById('optGrid').checked){
+    var sxm=niceStep(v.xmax-v.xmin,10)/5, sym=niceStep(v.ymax-v.ymin,8)/5, g;
+    ctx.strokeStyle=minorCol; ctx.lineWidth=1; ctx.beginPath();
+    for(g=Math.ceil(v.xmin/sxm)*sxm; g<=v.xmax; g+=sxm){ ctx.moveTo(X(g),PAD2.t); ctx.lineTo(X(g),PAD2.t+ih2); }
+    for(g=Math.ceil(v.ymin/sym)*sym; g<=v.ymax; g+=sym){ ctx.moveTo(PAD2.l,Y(g)); ctx.lineTo(PAD2.l+iw2,Y(g)); }
+    ctx.stroke();
+    ctx.strokeStyle=gridCol; ctx.beginPath();
+    var sx=niceStep(v.xmax-v.xmin,10);
+    for(var gx=Math.ceil(v.xmin/sx)*sx; gx<=v.xmax; gx+=sx){ ctx.moveTo(X(gx),PAD2.t); ctx.lineTo(X(gx),PAD2.t+ih2); }
+    var sy=niceStep(v.ymax-v.ymin,8);
+    for(var gy=Math.ceil(v.ymin/sy)*sy; gy<=v.ymax; gy+=sy){ ctx.moveTo(PAD2.l,Y(gy)); ctx.lineTo(PAD2.l+iw2,Y(gy)); }
+    ctx.stroke();
+  }
+  // axes
+  ctx.strokeStyle=axisCol; ctx.lineWidth=1.5; ctx.beginPath();
+  if(v.ymin<0&&v.ymax>0){ ctx.moveTo(PAD2.l,Y(0)); ctx.lineTo(PAD2.l+iw2,Y(0)); }
+  if(v.xmin<0&&v.xmax>0){ ctx.moveTo(X(0),PAD2.t); ctx.lineTo(X(0),PAD2.t+ih2); }
+  ctx.stroke();
+  // tick labels: haloed, offset from the axis, clamped inside the canvas
+  ctx.fillStyle=txtCol;
+  var sx2=niceStep(v.xmax-v.xmin,10);
+  var yLabY = (v.ymin<0&&v.ymax>0) ? Math.min(H-4, Y(0)+15) : H-4;
+  for(var tx=Math.ceil(v.xmin/sx2)*sx2; tx<=v.xmax; tx+=sx2){
+    if(Math.abs(tx)<1e-12) continue;
+    var lx=Math.max(16, Math.min(W-16, X(tx)));
+    haloText(fmt(tx), lx, yLabY, 'center');
+  }
+  var sy2=niceStep(v.ymax-v.ymin,8);
+  var xLabX = (v.xmin<0&&v.xmax>0) ? Math.max(4, X(0)+6) : PAD2.l+2;
+  for(var ty=Math.ceil(v.ymin/sy2)*sy2; ty<=v.ymax; ty+=sy2){
+    if(Math.abs(ty)<1e-12) continue;
+    var ly2=Math.max(12, Math.min(H-6, Y(ty)+4));
+    haloText(fmt(ty), xLabX, ly2, 'left');
+  }
+  // inequality regions (shaded layer) + boundary curves for y <op> f(x)
+  var ineqs=fns.filter(function(c){ return c.ineq; });
+  if(ineqs.length){
+    var off=renderRegionLayer(W, H, v, ineqs);
+    if(off) ctx.drawImage(off, 0, 0, W, H);
+    ineqs.forEach(function(e){
+      if(!e.yForm) return;
+      ctx.save();
+      ctx.strokeStyle=colorFor(e.colorIdx); ctx.lineWidth=2.5; ctx.lineJoin='round'; ctx.lineCap='round';
+      if(e.op==='<'||e.op==='>') ctx.setLineDash([7,5]);   // strict inequality: dashed border
+      ctx.beginPath();
+      var startedB=false, prevB=null, rangeYB=v.ymax-v.ymin;
+      for(var bi=0; bi<=360; bi++){
+        var bx=v.xmin+(v.xmax-v.xmin)*bi/360, by;
+        try{ by=e.bf(bx); }catch(err){ by=null; }
+        if(typeof by!=='number'||!isFinite(by)){ startedB=false; prevB=null; continue; }
+        if(prevB!==null && Math.abs(by-prevB)>rangeYB*1.2) startedB=false;
+        if(!startedB){ ctx.moveTo(X(bx), Y(Math.max(v.ymin-rangeYB, Math.min(v.ymax+rangeYB, by)))); startedB=true; }
+        else ctx.lineTo(X(bx), Y(by));
+        prevB=by;
+      }
+      ctx.stroke();
+      ctx.restore();
+    });
+  }
+  // sample all functions over the current view
+  var N=720, total=0, omn=Infinity, omx=-Infinity;
+  lastSeries=fns.filter(function(c){ return !c.ineq; }).map(function(c){
+    var s=sampleFn(c.f, v.xmin, v.xmax, N);
+    total+=s.pts.filter(function(p){return p.y!==null;}).length;
+    if(s.mn<omn)omn=s.mn; if(s.mx>omx)omx=s.mx;
+    return {pts:s.pts, color:colorFor(c.colorIdx), name:c.name, f:c.f};
+  });
+  var rangeY=v.ymax-v.ymin;
+  function strokeSeries(pts, color, width, dashed, dashArr){
+    ctx.save();
+    ctx.strokeStyle=color; ctx.lineWidth=width; ctx.lineJoin='round'; ctx.lineCap='round';
+    if(dashed) ctx.setLineDash(dashArr||[6,4]);
+    ctx.shadowColor=color; ctx.shadowBlur=dashed?0:7;
+    ctx.beginPath();
+    var started=false, prev=null;
+    for(var j=0;j<pts.length;j++){
+      var p=pts[j];
+      if(p.y===null){ started=false; prev=null; continue; }
+      if(prev && Math.abs(p.y-prev.y) > rangeY*1.2){ started=false; }
+      if(!started){ ctx.moveTo(X(p.x), Y(Math.max(v.ymin-rangeY, Math.min(v.ymax+rangeY, p.y)))); started=true; }
+      else ctx.lineTo(X(p.x), Y(p.y));
+      prev=p;
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+  lastSeries.forEach(function(s){ strokeSeries(s.pts, s.color, 3, false); });
+  // antiderivative curve of the first function (∫ dx key)
+  if(showIntCurve && lastSeries.length){
+    var cum=cumulative(lastSeries[0].pts);
+    strokeSeries(cum, lastSeries[0].color, 2, true);
+    var lastC=null;
+    for(var ci=cum.length-1; ci>=0; ci--){ if(cum[ci].y!==null){ lastC=cum[ci]; break; } }
+    if(lastC && lastC.y>v.ymin && lastC.y<v.ymax){
+      ctx.save();
+      ctx.font='600 12px "JetBrains Mono", monospace'; ctx.textAlign='right';
+      ctx.lineWidth=4; ctx.lineJoin='round'; ctx.strokeStyle=plotBg();
+      var txp=Math.min(W-8, X(lastC.x)-4), typ=Y(lastC.y)-8;
+      ctx.strokeText('∫ f', txp, typ);
+      ctx.fillStyle=lastSeries[0].color; ctx.fillText('∫ f', txp, typ);
+      ctx.restore();
+    }
+  }
+  // first and second derivatives of the first function (f′ f″ key)
+  if(showDeriv && lastSeries.length){
+    var dvv=derivSeries(lastSeries[0].pts);
+    strokeSeries(dvv.d1, lastSeries[0].color, 2, true, [7,4]);
+    strokeSeries(dvv.d2, lastSeries[0].color, 2, true, [10,3,2,3]);
+    [['f′', dvv.d1], ['f″', dvv.d2]].forEach(function(pair){
+      var arr=pair[1], lastD=null;
+      for(var di=arr.length-1; di>=0; di--){ if(arr[di].y!==null){ lastD=arr[di]; break; } }
+      if(lastD && lastD.y>v.ymin && lastD.y<v.ymax){
+        ctx.save();
+        ctx.font='700 13px "JetBrains Mono", monospace'; ctx.textAlign='right';
+        ctx.lineWidth=4; ctx.lineJoin='round'; ctx.strokeStyle=plotBg();
+        var dtx=Math.min(W-8, X(lastD.x)-4), dty=Y(lastD.y)-8;
+        ctx.strokeText(pair[0], dtx, dty);
+        ctx.fillStyle=lastSeries[0].color; ctx.fillText(pair[0], dtx, dty);
+        ctx.restore();
+      }
+    });
+  }
+  // markers: roots, min, max on each curve
+  lastSeries.forEach(function(s){
+    var pts=s.pts, mnP=null, mxP=null;
+    for(var i=0;i<pts.length;i++){
+      var p=pts[i];
+      if(p.y===null) continue;
+      if(!mnP || p.y<mnP.y) mnP=p;
+      if(!mxP || p.y>mxP.y) mxP=p;
+      if(i>0){
+        var q=pts[i-1];
+        if(q.y!==null && q.y!==0 && p.y!==0 && ((q.y<0&&p.y>0)||(q.y>0&&p.y<0))){
+          var r=findRoot(s.f, q.x, p.x, q.y);
+          if(r>v.xmin && r<v.xmax) drawMarker(X(r), Y(0), s.color, fmt(r), false);
+        } else if(p.y===0 && q.y!==null){
+          drawMarker(X(p.x), Y(0), s.color, fmt(p.x), false);
+        }
+      }
+    }
+    if(mxP) drawMarker(X(mxP.x), Y(mxP.y), s.color, 'max '+fmt(mxP.y), true);
+    if(mnP) drawMarker(X(mnP.x), Y(mnP.y), s.color, 'min '+fmt(mnP.y), false);
+  });
+  // stats also span the boundary curves of y-form inequalities
+  ineqs.forEach(function(e){
+    if(!e.yForm) return;
+    for(var si=0; si<=200; si++){
+      var sxv=v.xmin+(v.xmax-v.xmin)*si/200, syv;
+      try{ syv=e.bf(sxv); }catch(err){ syv=NaN; }
+      if(typeof syv==='number'&&isFinite(syv)){ if(syv<omn)omn=syv; if(syv>omx)omx=syv; }
+    }
+  });
+  document.getElementById('stat1').textContent=total;
+  document.getElementById('stat2').textContent=isFinite(omn)?fmt(omn):'—';
+  document.getElementById('stat3').textContent=isFinite(omx)?fmt(omx):'—';
+}
+/* hover readout + drag pan + wheel/pinch zoom */
+var ptrs2={}, pan2=null, pinch2=0, hoverPt=null;
+function viewFromEvent(e){
+  var r=cvs.getBoundingClientRect();
+  return {px:e.clientX-r.left, py:e.clientY-r.top, w:r.width, h:r.height};
+}
+cvs.addEventListener('pointerdown', function(e){
+  try{ cvs.setPointerCapture(e.pointerId); }catch(err){}
+  ptrs2[e.pointerId]={x:e.clientX, y:e.clientY};
+  var ids=Object.keys(ptrs2);
+  if(ids.length===1){
+    pan2={sx:e.clientX, sy:e.clientY, v:{xmin:view2.xmin, xmax:view2.xmax, ymin:view2.ymin, ymax:view2.ymax}, moved:false};
+  } else if(ids.length===2){
+    var a=ptrs2[ids[0]], b=ptrs2[ids[1]];
+    pinch2=Math.hypot(a.x-b.x, a.y-b.y);
+    pan2=null;
+  }
+});
+cvs.addEventListener('pointermove', function(e){
+  if(!curView || !lastSeries.length) return;
+  var info=viewFromEvent(e);
+  if(ptrs2[e.pointerId]){
+    ptrs2[e.pointerId]={x:e.clientX, y:e.clientY};
+    var ids=Object.keys(ptrs2);
+    if(ids.length===2){
+      var a=ptrs2[ids[0]], b=ptrs2[ids[1]];
+      var d=Math.hypot(a.x-b.x, a.y-b.y);
+      if(pinch2>0 && d>0){
+        var f=pinch2/d, cx=(view2.xmin+view2.xmax)/2, cy=(view2.ymin+view2.ymax)/2;
+        var hx=(view2.xmax-view2.xmin)/2*f, hy=(view2.ymax-view2.ymin)/2*f;
+        if(hx>1e-9 && hy>1e-9){ view2={xmin:cx-hx, xmax:cx+hx, ymin:cy-hy, ymax:cy+hy}; }
+      }
+      pinch2=d;
+      draw2D();
+      return;
+    }
+    if(pan2){
+      var dx=e.clientX-pan2.sx, dy=e.clientY-pan2.sy;
+      if(Math.abs(dx)+Math.abs(dy)>3) pan2.moved=true;
+      if(pan2.moved){
+        var iw=info.w-PAD2.l-PAD2.r, ih=info.h-PAD2.t-PAD2.b;
+        var ddx=dx/iw*(pan2.v.xmax-pan2.v.xmin), ddy=dy/ih*(pan2.v.ymax-pan2.v.ymin);
+        view2={xmin:pan2.v.xmin-ddx, xmax:pan2.v.xmax-ddx, ymin:pan2.v.ymin+ddy, ymax:pan2.v.ymax+ddy};
+        draw2D();
+      }
+      return;
+    }
+  }
+  // hover
+  var x = curView.xmin + (info.px-PAD2.l)/(info.w-PAD2.l-PAD2.r)*(curView.xmax-curView.xmin);
+  if(x<curView.xmin || x>curView.xmax){ return; }
+  var parts=['x = '+fmt(x)], bestAll=null;
+  lastSeries.forEach(function(s){
+    var best=null, bd=1e18;
+    s.pts.forEach(function(p){ var dd=Math.abs(p.x-x); if(dd<bd){bd=dd;best=p;} });
+    if(best && best.y!==null){
+      parts.push(s.name+'(x) = '+fmt(best.y));
+      if(!bestAll) bestAll={p:best, color:s.color};
+    } else if(best){
+      parts.push(s.name+'(x) undefined');
+    }
+  });
+  draw2D();
+  if(bestAll && cvs._X){
+    ctx.fillStyle=bestAll.color;
+    ctx.beginPath(); ctx.arc(cvs._X(bestAll.p.x), cvs._Y(bestAll.p.y), 5.5, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle=plotBg(); ctx.lineWidth=2; ctx.stroke();
+  }
+  document.getElementById('readout').textContent=parts.join('   ·   ');
+});
+function endPtr2(e){ delete ptrs2[e.pointerId]; if(!Object.keys(ptrs2).length) pan2=null; pinch2=0; }
+cvs.addEventListener('pointerup', endPtr2);
+cvs.addEventListener('pointercancel', endPtr2);
+cvs.addEventListener('pointerleave', function(){
+  if(!Object.keys(ptrs2).length){ draw2D(); document.getElementById('readout').textContent='Move over the curve — x, f(x) appear here · drag to pan · scroll to zoom'; }
+});
+cvs.addEventListener('wheel', function(e){
+  if(!curView || !view2) return;
+  e.preventDefault();
+  var info=viewFromEvent(e);
+  var cx = curView.xmin + (info.px-PAD2.l)/(info.w-PAD2.l-PAD2.r)*(curView.xmax-curView.xmin);
+  var cy = curView.ymax - (info.py-PAD2.t)/(info.h-PAD2.t-PAD2.b)*(curView.ymax-curView.ymin);
+  var f=Math.exp(e.deltaY*0.0012);
+  view2={
+    xmin: cx-(cx-view2.xmin)*f, xmax: cx+(view2.xmax-cx)*f,
+    ymin: cy-(cy-view2.ymin)*f, ymax: cy+(view2.ymax-cy)*f
+  };
+  draw2D();
+}, {passive:false});
+function zoom2d(f){
+  if(!view2) return;
+  var cx=(view2.xmin+view2.xmax)/2, cy=(view2.ymin+view2.ymax)/2;
+  var hx=(view2.xmax-view2.xmin)/2*f, hy=(view2.ymax-view2.ymin)/2*f;
+  view2={xmin:cx-hx, xmax:cx+hx, ymin:cy-hy, ymax:cy+hy};
+  draw2D();
+}
+
+/* ================= 3D — lightweight built-in canvas renderer =================
+   Surface sampling runs in a Web Worker (AST + evaluator shipped as
+   text) so a heavy grid never blocks the UI; if Workers are refused
+   (sandboxed frames), it falls back to the same computation inline. */
+var cvs3=document.getElementById('canvas3d'), ctx3=cvs3.getContext('2d');
+var surf=null;
+var cam={az:-0.65, el:1.02, scale:1};
+var P3W=600, P3H=560;
+var draw3Queued=false;
+function sizeCanvas3(){
+  var r=cvs3.getBoundingClientRect(), dpr=Math.min(window.devicePixelRatio||1, 2);
+  var h=r.height||560;
+  cvs3.width=Math.max(300,r.width)*dpr; cvs3.height=h*dpr;
+  ctx3.setTransform(dpr,0,0,dpr,0,0);
+  P3W=r.width; P3H=h;
+  return {w:r.width, h:h};
+}
+function project3(x,y,z){
+  var ca=Math.cos(cam.az), sa=Math.sin(cam.az);
+  var xr=x*ca - y*sa, yr=x*sa + y*ca;
+  var ce=Math.cos(cam.el), se=Math.sin(cam.el);
+  var sy=z*ce - yr*se;
+  var depth=z*se + yr*ce;
+  var persp=16/(16+depth);
+  var s=Math.min(P3W,P3H)/8.6*cam.scale*persp;
+  return {x:P3W/2 + xr*s, y:P3H/2 - sy*s, d:depth};
+}
+function line3(x1,y1,z1,x2,y2,z2){
+  var a=project3(x1,y1,z1), b=project3(x2,y2,z2);
+  ctx3.beginPath(); ctx3.moveTo(a.x,a.y); ctx3.lineTo(b.x,b.y); ctx3.stroke();
+}
+function surfColor(t, dark){
+  var cLow=dark?[64,88,150]:[198,218,250], cMid=dark?[92,132,224]:[110,155,240], cHigh=dark?[150,182,255]:[27,72,190];
+  var a,b,u;
+  if(t<0.5){ a=cLow; b=cMid; u=t*2; } else { a=cMid; b=cHigh; u=(t-0.5)*2; }
+  var r=Math.round(a[0]+(b[0]-a[0])*u), g=Math.round(a[1]+(b[1]-a[1])*u), bl=Math.round(a[2]+(b[2]-a[2])*u);
+  return 'rgb('+r+','+g+','+bl+')';
+}
+var surfWorker=null, surfWorkerState=0, surfReq=0; // state: 0 unknown, 1 ok, 2 unavailable
+function getSurfWorker(){
+  if(surfWorkerState===2) return null;
+  if(surfWorker) return surfWorker;
+  try{
+    var src =
+      'var FN_TABLE={sin:Math.sin,cos:Math.cos,tan:Math.tan,asin:Math.asin,acos:Math.acos,atan:Math.atan,' +
+      'sinh:Math.sinh,cosh:Math.cosh,tanh:Math.tanh,exp:Math.exp,log:Math.log,log10:Math.log10,' +
+      'sqrt:Math.sqrt,abs:Math.abs,floor:Math.floor,ceil:Math.ceil};\n' +
+      'var evalNode=' + evalNode.toString() + ';\n' +
+      'onmessage=function(e){var d=e.data,vals=[],mn=Infinity,mx=-Infinity;' +
+      'for(var j=0;j<=d.N;j++){var row=[];' +
+      'for(var i=0;i<=d.N;i++){var x=d.x0+(d.x1-d.x0)*i/d.N,y=d.y0+(d.y1-d.y0)*j/d.N,z;' +
+      'try{z=evalNode(d.ast,x,y);}catch(err){z=NaN;}' +
+      'if(typeof z!=="number"||!isFinite(z))z=null;else{if(z<mn)mn=z;if(z>mx)mx=z;}' +
+      'row.push(z);}vals.push(row);}' +
+      'postMessage({id:d.id,vals:vals,mn:mn,mx:mx,N:d.N});};';
+    surfWorker=new Worker(URL.createObjectURL(new Blob([src], {type:'text/javascript'})));
+    surfWorkerState=1;
+    return surfWorker;
+  }catch(e){
+    surfWorkerState=2;
+    return null;
+  }
+}
+function applySurf(data){
+  surf={vals:data.vals, N:data.N, mn:data.mn, mx:data.mx};
+  document.getElementById('stat2label').textContent='Minimum f(x, y)';
+  document.getElementById('stat3label').textContent='Maximum f(x, y)';
+  document.getElementById('stat1').textContent=(data.N+1)*(data.N+1);
+  document.getElementById('stat2').textContent=isFinite(data.mn)?fmt(data.mn):'—';
+  document.getElementById('stat3').textContent=isFinite(data.mx)?fmt(data.mx):'—';
+  draw3D();
+}
+function buildSurface(){
+  if(mode!=='3d' || !fns.length) return;
+  var xr=getRange('xmin','xmax',-3,3), yr=getRange('ymin','ymax',-3,3);
+  var N = coarsePointer ? 30 : 44;
+  var w=getSurfWorker();
+  if(w){
+    var id=++surfReq;
+    w.onmessage=function(e){
+      if(e.data.id!==surfReq || mode!=='3d') return;
+      applySurf(e.data);
+    };
+    w.onerror=function(){ surfWorkerState=2; buildSurfaceSync(xr, yr, N); };
+    try{ w.postMessage({id:id, ast:fnAst, x0:xr[0], x1:xr[1], y0:yr[0], y1:yr[1], N:N}); return; }
+    catch(e){ surfWorkerState=2; }
+  }
+  buildSurfaceSync(xr, yr, N);
+}
+function buildSurfaceSync(xr, yr, N){
+  var f=fns[0].f, mn=Infinity, mx=-Infinity, vals=[];
+  for(var j=0;j<=N;j++){
+    vals.push([]);
+    for(var i=0;i<=N;i++){
+      var x=xr[0]+(xr[1]-xr[0])*i/N, y=yr[0]+(yr[1]-yr[0])*j/N, z;
+      try{ z=f(x,y); }catch(e){ z=NaN; }
+      if(typeof z!=='number'||!isFinite(z)) z=null; else { if(z<mn)mn=z; if(z>mx)mx=z; }
+      vals[j].push(z);
+    }
+  }
+  applySurf({vals:vals, N:N, mn:mn, mx:mx});
+}
+function buildIneqSurface(){
+  // an inequality in 3D is drawn as the flat region of the domain
+  // where it holds (z = 0), using the same face renderer
+  if(mode!=='3d' || !fns.length || !fns[0].ineq) return;
+  var e=fns[0];
+  var xr=getRange('xmin','xmax',-3,3), yr=getRange('ymin','ymax',-3,3);
+  var N=coarsePointer?40:60, vals=[], count=0;
+  for(var j=0;j<=N;j++){
+    var row=[];
+    for(var i=0;i<=N;i++){
+      var x=xr[0]+(xr[1]-xr[0])*i/N, y=yr[0]+(yr[1]-yr[0])*j/N;
+      var ok=ineqTest(e,x,y);
+      row.push(ok?0:null);
+      if(ok) count++;
+    }
+    vals.push(row);
+  }
+  surf={vals:vals, N:N, mn:-1, mx:1};
+  document.getElementById('stat1').textContent=count;
+  document.getElementById('stat2').textContent=e.op;
+  document.getElementById('stat2label').textContent='Inequality';
+  document.getElementById('stat3').textContent='flat region';
+  document.getElementById('stat3label').textContent='Drawn on the z = 0 plane';
+  draw3D();
+}
+function axisArrow(pTip, pBack, color){
+  var dx=pTip.x-pBack.x, dy=pTip.y-pBack.y, len=Math.hypot(dx,dy)||1;
+  dx/=len; dy/=len;
+  var px=-dy, py=dx, L=11, W=5;
+  ctx3.strokeStyle=color; ctx3.lineWidth=3; ctx3.lineCap='round';
+  ctx3.beginPath();
+  ctx3.moveTo(pTip.x, pTip.y);
+  ctx3.lineTo(pTip.x-dx*L+px*W, pTip.y-dy*L+py*W);
+  ctx3.moveTo(pTip.x, pTip.y);
+  ctx3.lineTo(pTip.x-dx*L-px*W, pTip.y-dy*L-py*W);
+  ctx3.stroke();
+}
+function drawAxes3D(dark){
+  var cX=dark?'#ff8a7a':'#e2483a', cY=dark?'#5fd68a':'#1e9e4f', cZ=dark?'#7aa8ff':'#2f6bff';
+  ctx3.lineCap='round';
+  ctx3.strokeStyle=cX; ctx3.lineWidth=3;
+  line3(-3.9,0,0, 3.9,0,0);
+  axisArrow(project3(3.9,0,0), project3(3.3,0,0), cX);
+  ctx3.strokeStyle=cY; ctx3.lineWidth=3;
+  line3(0,-3.9,0, 0,3.9,0);
+  axisArrow(project3(0,3.9,0), project3(0,3.3,0), cY);
+  ctx3.strokeStyle=cZ; ctx3.lineWidth=3;
+  line3(0,0,-1.75, 0,0,2.1);
+  axisArrow(project3(0,0,2.1), project3(0,0,1.5), cZ);
+  var o=project3(0,0,0);
+  ctx3.fillStyle=dark?'#eaf2ff':'#1c2f5e';
+  ctx3.beginPath(); ctx3.arc(o.x,o.y,3.5,0,Math.PI*2); ctx3.fill();
+  ctx3.font='700 16px "JetBrains Mono", monospace';
+  ctx3.lineWidth=4; ctx3.strokeStyle=dark?'rgba(16,27,49,.85)':'rgba(255,255,255,.85)';
+  var lx=project3(4.3,0,0), ly=project3(0,4.3,0), lz=project3(0,0,2.5);
+  ctx3.strokeText('x', lx.x-5, lx.y+6); ctx3.fillStyle=cX; ctx3.fillText('x', lx.x-5, lx.y+6);
+  ctx3.strokeText('y', ly.x-5, ly.y+6); ctx3.fillStyle=cY; ctx3.fillText('y', ly.x-5, ly.y+6);
+  ctx3.strokeText('z', lz.x-5, lz.y+6); ctx3.fillStyle=cZ; ctx3.fillText('z', lz.x-5, lz.y+6);
+}
+/* Translucent coordinate planes (xy, xz, yz through the origin):
+   a soft foggy fill plus a grid of squares, drawn under the surface. */
+function planeQuad(corners, fill, grid){
+  var pts=corners.map(function(c){ return project3(c[0],c[1],c[2]); });
+  ctx3.beginPath();
+  ctx3.moveTo(pts[0].x, pts[0].y);
+  for(var i=1;i<pts.length;i++) ctx3.lineTo(pts[i].x, pts[i].y);
+  ctx3.closePath();
+  ctx3.fillStyle=fill; ctx3.fill();
+  ctx3.save();
+  ctx3.clip();
+  ctx3.strokeStyle=grid; ctx3.lineWidth=1;
+  for(var g=-3.6; g<=3.61; g+=0.9){
+    // grid lines in both directions of the plane, in plane coords
+    line3(corners[0][0]+(corners[1][0]-corners[0][0])*(g+3.6)/7.2, corners[0][1]+(corners[1][1]-corners[0][1])*(g+3.6)/7.2, corners[0][2]+(corners[1][2]-corners[0][2])*(g+3.6)/7.2,
+          corners[3][0]+(corners[2][0]-corners[3][0])*(g+3.6)/7.2, corners[3][1]+(corners[2][1]-corners[3][1])*(g+3.6)/7.2, corners[3][2]+(corners[2][2]-corners[3][2])*(g+3.6)/7.2);
+    line3(corners[0][0]+(corners[3][0]-corners[0][0])*(g+3.6)/7.2, corners[0][1]+(corners[3][1]-corners[0][1])*(g+3.6)/7.2, corners[0][2]+(corners[3][2]-corners[0][2])*(g+3.6)/7.2,
+          corners[1][0]+(corners[2][0]-corners[1][0])*(g+3.6)/7.2, corners[1][1]+(corners[2][1]-corners[1][1])*(g+3.6)/7.2, corners[1][2]+(corners[2][2]-corners[1][2])*(g+3.6)/7.2);
+  }
+  ctx3.restore();
+}
+function drawPlanes3D(dark){
+  var A=3.6, Z0=-1.75, Z1=2.1;
+  var fill = dark?'rgba(122,168,255,0.10)':'rgba(47,107,255,0.08)';
+  var grid = dark?'rgba(122,168,255,0.35)':'rgba(47,107,255,0.28)';
+  // xy plane (z = 0, through the origin)
+  planeQuad([[-A,-A,0],[A,-A,0],[A,A,0],[-A,A,0]], fill, grid);
+  // xz plane (y = 0)
+  planeQuad([[-A,0,Z0],[A,0,Z0],[A,0,Z1],[-A,0,Z1]], fill, grid);
+  // yz plane (x = 0)
+  planeQuad([[0,-A,Z0],[0,A,Z0],[0,A,Z1],[0,-A,Z1]], fill, grid);
+}
+function draw3D(){
+  if(mode!=='3d') return;
+  sizeCanvas3();
+  var dark=isDark();
+  ctx3.fillStyle=plotBg(); ctx3.fillRect(0,0,P3W,P3H);
+  if(!surf) return;
+  var N=surf.N, vals=surf.vals, mn=surf.mn, mx=surf.mx;
+  var span=(isFinite(mx-mn)&&(mx-mn)>1e-9)?(mx-mn):1, mid=isFinite(mn)?(mn+mx)/2:0;
+  function hv(z){ return z===null?null:(z-mid)/span*3.1; }
+  ctx3.lineWidth=1;
+  ctx3.strokeStyle=dark?'#33302a':'#dcebfc';
+  for(var g=-3.6; g<=3.61; g+=0.9){
+    line3(g,-3.6,-1.75, g,3.6,-1.75);
+    line3(-3.6,g,-1.75, 3.6,g,-1.75);
+  }
+  if(document.getElementById('optPlanes').checked) drawPlanes3D(dark);
+  var wire=document.getElementById('optWire').checked;
+  var faces=[];
+  for(var j=0;j<N;j++){
+    for(var i=0;i<N;i++){
+      var v00=vals[j][i], v10=vals[j][i+1], v01=vals[j+1][i], v11=vals[j+1][i+1];
+      if(v00===null||v10===null||v01===null||v11===null) continue;
+      var x0=-3.6+7.2*i/N, x1=-3.6+7.2*(i+1)/N, y0=-3.6+7.2*j/N, y1=-3.6+7.2*(j+1)/N;
+      var p00=project3(x0,y0,hv(v00)), p10=project3(x1,y0,hv(v10)), p01=project3(x0,y1,hv(v01)), p11=project3(x1,y1,hv(v11));
+      faces.push({
+        pts:[p00,p10,p11,p01],
+        d:(p00.d+p10.d+p01.d+p11.d)/4,
+        t:(((v00-mn)/span)+((v10-mn)/span)+((v01-mn)/span)+((v11-mn)/span))/4
+      });
+    }
+  }
+  faces.sort(function(a,b){ return a.d-b.d; });
+  for(var k=0;k<faces.length;k++){
+    var f=faces[k], pts=f.pts;
+    ctx3.beginPath();
+    ctx3.moveTo(pts[0].x,pts[0].y);
+    ctx3.lineTo(pts[1].x,pts[1].y);
+    ctx3.lineTo(pts[2].x,pts[2].y);
+    ctx3.lineTo(pts[3].x,pts[3].y);
+    ctx3.closePath();
+    ctx3.fillStyle=surfColor(f.t, dark);
+    if(wire){
+      ctx3.globalAlpha=0.25; ctx3.fill(); ctx3.globalAlpha=1;
+      ctx3.lineWidth=1;
+      ctx3.strokeStyle=dark?'rgba(160,190,255,.75)':'rgba(23,63,169,.75)';
+      ctx3.stroke();
+    } else {
+      ctx3.fill();
+    }
+  }
+  drawAxes3D(dark);
+}
+function requestDraw3D(){
+  if(draw3Queued) return;
+  draw3Queued=true;
+  requestAnimationFrame(function(){ draw3Queued=false; draw3D(); });
+}
+var ptrs={}, pinchD=0;
+cvs3.addEventListener('pointerdown', function(e){
+  try{ cvs3.setPointerCapture(e.pointerId); }catch(err){}
+  ptrs[e.pointerId]={x:e.clientX, y:e.clientY};
+  var ids=Object.keys(ptrs);
+  if(ids.length===2){
+    var a=ptrs[ids[0]], b=ptrs[ids[1]];
+    pinchD=Math.hypot(a.x-b.x, a.y-b.y);
+  }
+});
+cvs3.addEventListener('pointermove', function(e){
+  if(!ptrs[e.pointerId]) return;
+  var prev=ptrs[e.pointerId];
+  var dx=e.clientX-prev.x, dy=e.clientY-prev.y;
+  ptrs[e.pointerId]={x:e.clientX, y:e.clientY};
+  var ids=Object.keys(ptrs);
+  if(ids.length===2){
+    var a=ptrs[ids[0]], b=ptrs[ids[1]];
+    var d=Math.hypot(a.x-b.x, a.y-b.y);
+    if(pinchD>0 && d>0){ cam.scale=Math.max(0.4, Math.min(3.2, cam.scale*d/pinchD)); }
+    pinchD=d;
+  } else if(ids.length===1){
+    cam.az += dx*0.008;
+    cam.el = Math.max(0.05, Math.min(1.52, cam.el + dy*0.006));
+  }
+  requestDraw3D();
+});
+function endPtr(e){ delete ptrs[e.pointerId]; pinchD=0; }
+cvs3.addEventListener('pointerup', endPtr);
+cvs3.addEventListener('pointercancel', endPtr);
+cvs3.addEventListener('wheel', function(e){
+  e.preventDefault();
+  cam.scale=Math.max(0.4, Math.min(3.2, cam.scale*Math.exp(-e.deltaY*0.0012)));
+  requestDraw3D();
+}, {passive:false});
+cvs3.addEventListener('dblclick', function(){ resetCam(); });
+function spinLoop(){
+  requestAnimationFrame(spinLoop);
+  if(mode==='3d'){
+    var sp=document.getElementById('optSpin');
+    if(sp && sp.checked){ cam.az+=0.007; draw3D(); }
+  }
+}
+spinLoop();
+function resetCam(){ cam.az=-0.65; cam.el=1.02; cam.scale=1; draw3D(); }
+function view3d(v){
+  if(v==='top'){ cam.el=1.52; }
+  else if(v==='front'){ cam.az=0; cam.el=0.1; }
+  else { cam.az=-0.65; cam.el=1.02; }
+  draw3D();
+}
+window.addEventListener('resize', function(){
+  if(mode==='2d') draw2D(); else draw3D();
+});
+
+/* ---------- boot ---------- */
+refreshRows();
+document.getElementById('yKey').disabled = false;
+renderExamples();
+var boot=readBoot();
+if(boot){
+  if(boot.mode==='3d'){
+    mode='3d';
+    document.body.classList.add('mode3d');
+    document.getElementById('tab2d').classList.remove('active');
+    document.getElementById('tab3d').classList.add('active');
+    document.getElementById('fnTitle').textContent='Function of x and y — a surface';
+    document.getElementById('tools2d').style.display='none';
+    document.getElementById('tools3d').style.display='flex';
+    document.getElementById('opts2d').style.display='none';
+    document.getElementById('opts3d').style.display='flex';
+    document.getElementById('stat1label').textContent='Grid points';
+    document.getElementById('stat2label').textContent='Minimum f(x, y)';
+    document.getElementById('stat3label').textContent='Maximum f(x, y)';
+    document.getElementById('yKey').disabled=false;
+    document.getElementById('xmin').value=-3; document.getElementById('xmax').value=3;
+    renderExamples();
+  }
+  if(boot.exprs.length){
+    firstInput().value=boot.exprs[0];
+    for(var bi=1; bi<boot.exprs.length; bi++) addFnRow(boot.exprs[bi]);
+    refreshRows();
+  }
+  plot(true);
+} else {
+  plot(true);
+}
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("./sw.js").catch(function () {});
+  });
+}
+</script>
+</body>
+</html>
