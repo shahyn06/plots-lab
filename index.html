@@ -427,7 +427,19 @@ var view2 = null;          // persistent 2D view {xmin,xmax,ymin,ymax}
 var curView = null;        // effective view used by the last draw
 var lastSeries = [];       // 2D samples per function [{pts,color,name}]
 var showIntCurve = false;  // draw antiderivative of first function
-var intRegion = null;      // {a, b}: definite-integral region shaded under the first curve
+var intRegion = null;      // {a, b, val}: definite-integral region shaded under the first curve
+var intPulse = 0, intAnim = null;
+function startIntAnim(){
+  if(intAnim) return;
+  if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var t0=Date.now();
+  intAnim=setInterval(function(){
+    if(!intRegion || mode!=='2d'){ stopIntAnim(); return; }
+    intPulse=(Date.now()-t0)/550;
+    draw2D();
+  }, 50);
+}
+function stopIntAnim(){ if(intAnim){ clearInterval(intAnim); intAnim=null; } }
 var showDeriv = false;     // draw f′ and f″ of first function
 function isDark(){ return false; } /* page is fixed to a white light theme */
 var coarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
@@ -1138,7 +1150,7 @@ function getRange(idA,idB,defA,defB){
 
 /* ---------- main plot dispatcher ---------- */
 function plot(resetView){
-  intRegion=null;
+  intRegion=null; stopIntAnim();
   updatePreviews();
   var inputs=rowInputs();
   var used = mode==='3d' ? inputs.slice(0,1) : inputs;
@@ -1365,14 +1377,16 @@ function definiteIntegral(){
   }
   var lines=[];
   if(mode==='2d'){
-    var xr=getRange('xmin','xmax',-6,6), anyFn=false;
+    var xr=getRange('xmin','xmax',-6,6), anyFn=false, firstVal=null;
     fns.forEach(function(c){
       if(!c.f || c.ineq) return;
+      var val=snapZero(simpson(c.f, xr[0], xr[1], 2000));
+      if(!anyFn) firstVal=val;
       anyFn=true;
-      lines.push('∫ from '+fmt(xr[0])+' to '+fmt(xr[1])+'  '+c.name+'(x) dx  ≈  '+fmt(snapZero(simpson(c.f, xr[0], xr[1], 2000))));
+      lines.push('∫ from '+fmt(xr[0])+' to '+fmt(xr[1])+'  '+c.name+'(x) dx  ≈  '+fmt(val));
     });
     if(!lines.length) lines.push('Nothing to integrate — inequalities shade a region instead. Put a plain function in a row to integrate it.');
-    if(anyFn){ intRegion={a:xr[0], b:xr[1]}; draw2D(); }
+    if(anyFn){ intRegion={a:xr[0], b:xr[1], val:firstVal}; draw2D(); startIntAnim(); }
   } else if(fns[0].ineq){
     lines.push('In 3D, ∫ₐᵇ gives the volume under a surface — the current expression is an inequality (drawn as a flat region), so there is no volume to compute.');
   } else {
@@ -1617,23 +1631,37 @@ function draw2D(){
     ctx.stroke();
     ctx.restore();
   }
-  // definite-integral region: a glowing violet shade under the first curve, between the bounds
+  // definite-integral region: a glowing, gently pulsing gold shade under the first curve, between the bounds
   if(intRegion && lastSeries.length && lastSeries[0].f){
     var valid=lastSeries[0].pts.filter(function(p){ return p.y!==null && p.x>=intRegion.a-1e-9 && p.x<=intRegion.b+1e-9; });
     if(valid.length>1){
+      var pulse=0.5+0.5*Math.sin(intPulse);
       ctx.save();
       ctx.beginPath();
       valid.forEach(function(p, i){ var px=X(p.x), py=Y(Math.max(v.ymin, Math.min(v.ymax, p.y))); if(i===0) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
       ctx.lineTo(X(valid[valid.length-1].x), Y(0));
       ctx.lineTo(X(valid[0].x), Y(0));
       ctx.closePath();
-      ctx.shadowColor='rgba(168,85,247,0.95)'; ctx.shadowBlur=16;
-      ctx.fillStyle='rgba(147,51,234,0.30)'; ctx.fill();
+      ctx.shadowColor='rgba(255,176,0,0.95)'; ctx.shadowBlur=10+14*pulse;
+      ctx.fillStyle='rgba(255,176,0,'+(0.24+0.10*pulse).toFixed(3)+')'; ctx.fill();
       ctx.shadowBlur=0;
-      ctx.strokeStyle='#9333ea'; ctx.lineWidth=2; ctx.setLineDash([5,4]);
+      ctx.strokeStyle='#e8a812'; ctx.lineWidth=2; ctx.setLineDash([5,4]);
       [valid[0], valid[valid.length-1]].forEach(function(p){
         ctx.beginPath(); ctx.moveTo(X(p.x), Y(0)); ctx.lineTo(X(p.x), Y(Math.max(v.ymin, Math.min(v.ymax, p.y)))); ctx.stroke();
       });
+      ctx.setLineDash([]);
+      if(intRegion.val!==null && intRegion.val!==undefined){
+        var midX=(Math.max(intRegion.a, v.xmin)+Math.min(intRegion.b, v.xmax))/2, midY=null;
+        try{ midY=lastSeries[0].f(midX); }catch(e){ midY=null; }
+        if(typeof midY==='number' && isFinite(midY)){
+          var ly=Y(Math.max(v.ymin, Math.min(v.ymax, midY/2)));
+          ctx.font='700 13px "JetBrains Mono", monospace'; ctx.textAlign='center';
+          ctx.lineWidth=4; ctx.lineJoin='round'; ctx.strokeStyle=plotBg();
+          var label='∫ ≈ '+fmt(intRegion.val);
+          ctx.strokeText(label, X(midX), ly);
+          ctx.fillStyle='#8a6100'; ctx.fillText(label, X(midX), ly);
+        }
+      }
       ctx.restore();
     }
   }
