@@ -158,12 +158,23 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FAIL ') + m); if (!c) pro
   const ay0 = parseFloat(d.getElementById('ymin').value), ay1 = parseFloat(d.getElementById('ymax').value);
   ok(ax0 < 14 && ax1 > 14 && ay0 < 13 && ay1 > 13, 'auto-range frames the off-centre bell (got x [' + ax0 + ', ' + ax1 + '], y [' + ay0 + ', ' + ay1 + '])');
   ok(w.surf && w.surf.N === 96, 'the 3D surface is sampled on the finer 96-grid for smoothness');
+  // the axes cross at the DATA origin (0, 0, 0): for the range [2.5, 25]² the
+  // origin sits at display (-4.4, -4.4), and z = 0 at the bottom of the bell
+  ok(w.surfOrigin && Math.abs(w.surfOrigin.x + 4.4) < 0.05 && Math.abs(w.surfOrigin.y + 4.4) < 0.05 && Math.abs(w.surfOrigin.z + 1.55) < 0.05, 'the 3D axes meet at the data origin, not the centre of the range');
 
   // …but a range the user types is respected, not overridden
   const xminEl = d.getElementById('xmin');
   xminEl.value = '-1'; xminEl.dispatchEvent(new w.Event('input', { bubbles: true })); await sleep(700);
   inp.value = '0.013*exp(-((x-14)^2+(y-13)^2)/25)'; inp.dispatchEvent(new w.Event('input', { bubbles: true })); await sleep(900);
   ok(parseFloat(d.getElementById('xmin').value) === -1, 'a user-typed range is kept even when the expression is re-entered');
+
+  // integral bounds are live: editing one redraws the region without ∫ₐᵇ
+  d.getElementById('ibKind').value = 'vol';
+  d.querySelector('[data-action="intdef"]').click(); await sleep(200);
+  const ib1 = d.getElementById('ibX1');
+  ib1.value = '10'; ib1.dispatchEvent(new w.Event('input', { bubbles: true })); await sleep(700);
+  ok(w.intRegion3 && w.intRegion3.kind === 'vol' && w.intRegion3.x1 === 10, 'editing an integral bound updates the lit region at once');
+  ok(d.getElementById('intResult').textContent.indexOf('10') > -1, 'the integral value is recomputed live too');
 
   // keypad keys
   ok(d.querySelectorAll('#kp-adv [data-ins="a"], #kp-adv [data-ins="b"], #kp-adv [data-ins="c"], #kp-adv [data-ins="d"]').length === 4, 'keypad has a b c d keys');

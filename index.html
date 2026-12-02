@@ -1444,12 +1444,12 @@ function simpson(f, a, b, N){
   }
   return sum*h/3;
 }
-function definiteIntegral(){
+function definiteIntegral(live){
   var box=document.getElementById('intResult');
   if(!fns.length){
     plot(false);
     if(!fns.length){
-      showIntBox('Nothing to integrate yet — the expression box is empty or has an error (it glows red). Fix it, then tap ∫ₐᵇ again.');
+      if(!live) showIntBox('Nothing to integrate yet — the expression box is empty or has an error (it glows red). Fix it, then tap ∫ₐᵇ again.');
       return;
     }
   }
@@ -1507,7 +1507,8 @@ function definiteIntegral(){
   showIntBox(lines.join('\n'));
   // on the stacked phone layout the plot sits far above the keypad:
   // take the user to the glowing region so they see it appear
-  if((intRegion || intRegion3) && window.innerWidth<=900){
+  // (live edits of the bounds fields skip the scroll — the user is typing)
+  if((intRegion || intRegion3) && window.innerWidth<=900 && !live){
     var wrap2=document.getElementById(mode==='3d' ? 'canvas3dWrap' : 'canvas2dWrap');
     if(wrap2 && wrap2.scrollIntoView){ try{ wrap2.scrollIntoView({block:'center', behavior:'smooth'}); }catch(e){} }
   }
@@ -1961,6 +1962,7 @@ function zoom2d(f){
    (sandboxed frames), it falls back to the same computation inline. */
 var cvs3=document.getElementById('canvas3d'), ctx3=cvs3.getContext('2d');
 var surf=null;
+var surfOrigin=null;   // display coords of the data origin (0,0,0) in the 3D view
 var cam={az:-0.65, el:1.02, scale:1};
 var P3W=600, P3H=560;
 var draw3Queued=false;
@@ -2174,24 +2176,24 @@ function axisArrow(pTip, pBack, color){
   ctx3.lineTo(pTip.x-dx*L-px*W, pTip.y-dy*L-py*W);
   ctx3.stroke();
 }
-function drawAxes3D(dark){
+function drawAxes3D(dark, oX, oY, oZ){
   var cX=dark?'#ff8a7a':'#e2483a', cY=dark?'#5fd68a':'#1e9e4f', cZ=dark?'#7aa8ff':'#2f6bff';
   ctx3.lineCap='round';
   ctx3.strokeStyle=cX; ctx3.lineWidth=3;
-  line3(-5.6,0,0, 5.6,0,0);
-  axisArrow(project3(5.6,0,0), project3(5.0,0,0), cX);
+  line3(-5.6,oY,oZ, 5.6,oY,oZ);
+  axisArrow(project3(5.6,oY,oZ), project3(5.0,oY,oZ), cX);
   ctx3.strokeStyle=cY; ctx3.lineWidth=3;
-  line3(0,-5.6,0, 0,5.6,0);
-  axisArrow(project3(0,-5.6,0), project3(0,-5.0,0), cY);
+  line3(oX,-5.6,oZ, oX,5.6,oZ);
+  axisArrow(project3(oX,-5.6,oZ), project3(oX,-5.0,oZ), cY);
   ctx3.strokeStyle=cZ; ctx3.lineWidth=3;
-  line3(0,0,-2.4, 0,0,3.1);
-  axisArrow(project3(0,0,3.1), project3(0,0,2.5), cZ);
-  var o=project3(0,0,0);
+  line3(oX,oY,-2.4, oX,oY,3.1);
+  axisArrow(project3(oX,oY,3.1), project3(oX,oY,2.5), cZ);
+  var o=project3(oX,oY,oZ);
   ctx3.fillStyle=dark?'#eaf2ff':'#1c2f5e';
   ctx3.beginPath(); ctx3.arc(o.x,o.y,3.5,0,Math.PI*2); ctx3.fill();
   ctx3.font='700 16px "JetBrains Mono", monospace';
   ctx3.lineWidth=4; ctx3.strokeStyle=dark?'rgba(16,27,49,.85)':'rgba(255,255,255,.85)';
-  var lx=project3(6.1,0,0), ly=project3(0,-6.1,0), lz=project3(0,0,3.55);
+  var lx=project3(6.1,oY,oZ), ly=project3(oX,-6.1,oZ), lz=project3(oX,oY,3.55);
   ctx3.strokeText('x', lx.x-5, lx.y+6); ctx3.fillStyle=cX; ctx3.fillText('x', lx.x-5, lx.y+6);
   ctx3.strokeText('y', ly.x-5, ly.y+6); ctx3.fillStyle=cY; ctx3.fillText('y', ly.x-5, ly.y+6);
   ctx3.strokeText('z', lz.x-5, lz.y+6); ctx3.fillStyle=cZ; ctx3.fillText('z', lz.x-5, lz.y+6);
@@ -2218,16 +2220,16 @@ function planeQuad(corners, fill, grid){
   }
   ctx3.restore();
 }
-function drawPlanes3D(dark){
+function drawPlanes3D(dark, oX, oY, oZ){
   var A=5.6, Z0=-2.4, Z1=3.1;
   var fill = dark?'rgba(122,168,255,0.10)':'rgba(47,107,255,0.08)';
   var grid = dark?'rgba(122,168,255,0.35)':'rgba(47,107,255,0.28)';
   // xy plane (z = 0, through the origin)
-  planeQuad([[-A,-A,0],[A,-A,0],[A,A,0],[-A,A,0]], fill, grid);
+  planeQuad([[-A,-A,oZ],[A,-A,oZ],[A,A,oZ],[-A,A,oZ]], fill, grid);
   // xz plane (y = 0)
-  planeQuad([[-A,0,Z0],[A,0,Z0],[A,0,Z1],[-A,0,Z1]], fill, grid);
+  planeQuad([[-A,oY,Z0],[A,oY,Z0],[A,oY,Z1],[-A,oY,Z1]], fill, grid);
   // yz plane (x = 0)
-  planeQuad([[0,-A,Z0],[0,A,Z0],[0,A,Z1],[0,-A,Z1]], fill, grid);
+  planeQuad([[oX,-A,Z0],[oX,A,Z0],[oX,A,Z1],[oX,-A,Z1]], fill, grid);
 }
 function draw3D(){
   if(mode!=='3d') return;
@@ -2238,13 +2240,20 @@ function draw3D(){
   var N=surf.N, vals=surf.vals, mn=surf.mn, mx=surf.mx;
   var span=(isFinite(mx-mn)&&(mx-mn)>1e-9)?(mx-mn):1, mid=isFinite(mn)?(mn+mx)/2:0;
   function hv(z){ return z===null?null:(z-mid)/span*3.1; }
+  // the axes and the coordinate planes pass through the DATA origin
+  // (0, 0, 0), wherever it lands in the display box — not through its centre
+  var xrO=getRange('xmin','xmax',-3,3), yrO=getRange('ymin','ymax',-3,3);
+  var oX=-3.6+7.2*(0-xrO[0])/(xrO[1]-xrO[0]);
+  var oY=-3.6+7.2*(0-yrO[0])/(yrO[1]-yrO[0]);
+  var oZ=hv(0);
+  surfOrigin={x:oX, y:oY, z:oZ};
   ctx3.lineWidth=1;
   ctx3.strokeStyle=dark?'#33302a':'#dcebfc';
   for(var g=-5.6; g<=5.61; g+=0.8){
     line3(g,-5.6,-1.75, g,5.6,-1.75);
     line3(-5.6,g,-1.75, 5.6,g,-1.75);
   }
-  if(document.getElementById('optPlanes').checked) drawPlanes3D(dark);
+  if(document.getElementById('optPlanes').checked) drawPlanes3D(dark, oX, oY, oZ);
   var hv0 = intRegion3 ? Math.max(-1.75, Math.min(1.75, hv(0))) : null;
   var wire=document.getElementById('optWire').checked;
   var faces=[];
@@ -2383,7 +2392,7 @@ function draw3D(){
       }
     }
   }
-  drawAxes3D(dark);
+  drawAxes3D(dark, oX, oY, oZ);
 }
 function requestDraw3D(){
   if(draw3Queued) return;
@@ -2459,6 +2468,21 @@ document.getElementById('ibKind').addEventListener('change', function(){
   row.style.display = k==='vol' ? 'none' : 'grid';
   document.getElementById('ibFixedLabel').textContent = k==='sliceX' ? 'y =' : 'x =';
 });
+/* the integral controls are live: editing any bound, the slice position,
+   the integral type or the curve redraws the glowing region and its value
+   at once — no need to tap ∫ₐᵇ again */
+var ibLiveTimer=null;
+function ibLive(){
+  if(!fns.length || fns[0].ineq) return;
+  clearTimeout(ibLiveTimer);
+  ibLiveTimer=setTimeout(function(){ definiteIntegral(true); }, 220);
+}
+['ibX0','ibX1','ibY0','ibY1','ibFixed'].forEach(function(id){
+  var el=document.getElementById(id);
+  if(el) el.addEventListener('input', ibLive);
+});
+document.getElementById('ibKind').addEventListener('change', ibLive);
+document.getElementById('ibCurve').addEventListener('change', ibLive);
 document.getElementById('helpClose').addEventListener('click', function(){ setHelp(false); });
 helpOverlay.addEventListener('click', function(e){ if(e.target===helpOverlay) setHelp(false); });
 document.addEventListener('keydown', function(e){ if(e.key==='Escape') setHelp(false); });
