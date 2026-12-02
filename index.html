@@ -4,14 +4,15 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Plots Lab">
 
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
 <meta name="color-scheme" content="light"/>
-<link rel="icon" href="data:,"/>
 <title>Plots Lab</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -33,7 +34,7 @@ button{cursor:pointer}
 button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 h1,h2{font-family:Caveat,Inter,sans-serif;margin:0}
 a{color:var(--blue)}
-.wrap{max-width:1460px;margin:0 auto;padding:20px 18px 36px}
+.wrap{max-width:1460px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(36px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
 .top{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between;border-bottom:3px dashed var(--line2);padding-bottom:14px}
 .top h1{font-size:clamp(48px,7vw,68px);letter-spacing:0;line-height:.9;font-weight:700}
 .top h1 span{color:var(--blue)}
