@@ -114,6 +114,11 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FAIL ') + m); if (!c) pro
   const r = d.getElementById('prange-b'); r.value = '2'; r.dispatchEvent(new w.Event('input', { bubbles: true })); await sleep(300);
   ok(/b = 2/.test(d.getElementById('plotTitle').textContent), '3D surface rebuilt after moving a slider');
 
+  // in 3D, ∫ₐᵇ lights the volume under the surface
+  d.querySelector('[data-action="intdef"]').click(); await sleep(150);
+  ok(w.intRegion3 && w.intRegion3.x0 === -3 && w.intRegion3.x1 === 3 && w.intRegion3.y0 === -3 && w.intRegion3.y1 === 3, 'pressing ∫ₐᵇ in 3D marks the volume under the surface');
+  ok(d.getElementById('intResult').textContent.indexOf('volume under the surface') > -1, 'the 3D integral reports the volume for the same region');
+
   // keypad keys
   ok(d.querySelectorAll('#kp-adv [data-ins="a"], #kp-adv [data-ins="b"], #kp-adv [data-ins="c"], #kp-adv [data-ins="d"]').length === 4, 'keypad has a b c d keys');
 

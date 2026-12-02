@@ -428,15 +428,16 @@ var curView = null;        // effective view used by the last draw
 var lastSeries = [];       // 2D samples per function [{pts,color,name}]
 var showIntCurve = false;  // draw antiderivative of first function
 var intRegion = null;      // {a, b, val}: definite-integral region shaded under the first curve
+var intRegion3 = null;     // {x0, x1, y0, y1, val}: the volume under the 3D surface, lit gold
 var intPulse = 0, intAnim = null;
 function startIntAnim(){
   if(intAnim) return;
   if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   var t0=Date.now();
   intAnim=setInterval(function(){
-    if(!intRegion || mode!=='2d'){ stopIntAnim(); return; }
-    intPulse=(Date.now()-t0)/550;
-    draw2D();
+    if(mode==='2d' && intRegion){ intPulse=(Date.now()-t0)/550; draw2D(); }
+    else if(mode==='3d' && intRegion3){ intPulse=(Date.now()-t0)/550; draw3D(); }
+    else stopIntAnim();
   }, 50);
 }
 function stopIntAnim(){ if(intAnim){ clearInterval(intAnim); intAnim=null; } }
@@ -1153,7 +1154,7 @@ function getRange(idA,idB,defA,defB){
 
 /* ---------- main plot dispatcher ---------- */
 function plot(resetView){
-  intRegion=null; stopIntAnim();
+  intRegion=null; intRegion3=null; stopIntAnim();
   updatePreviews();
   var inputs=rowInputs();
   var used = mode==='3d' ? inputs.slice(0,1) : inputs;
@@ -1403,7 +1404,9 @@ function definiteIntegral(){
         sum+=wgt(i)*wgt(j)*z;
       }
     }
-    lines.push('∬ f(x, y) dA over x∈['+fmt(xr2[0])+', '+fmt(xr2[1])+'], y∈['+fmt(yr2[0])+', '+fmt(yr2[1])+']  ≈  '+fmt(snapZero(sum*hx*hy/9))+'   (volume under the surface)');
+    var vol=snapZero(sum*hx*hy/9);
+    lines.push('∬ f(x, y) dA over x∈['+fmt(xr2[0])+', '+fmt(xr2[1])+'], y∈['+fmt(yr2[0])+', '+fmt(yr2[1])+']  ≈  '+fmt(vol)+'   (volume under the surface)');
+    intRegion3={x0:xr2[0], x1:xr2[1], y0:yr2[0], y1:yr2[1], val:vol}; draw3D(); startIntAnim();
   }
   showIntBox(lines.join('\n'));
   // on the stacked phone layout the plot sits far above the keypad:
@@ -2071,6 +2074,16 @@ function draw3D(){
     line3(-3.6,g,-1.75, 3.6,g,-1.75);
   }
   if(document.getElementById('optPlanes').checked) drawPlanes3D(dark);
+  // the lit volume's floor: the z = 0 rectangle under the surface (drawn before the faces)
+  var hv0=null;
+  if(intRegion3){
+    hv0=Math.max(-1.75, Math.min(1.75, hv(0)));
+    var fp=[project3(-3.6,-3.6,hv0), project3(3.6,-3.6,hv0), project3(3.6,3.6,hv0), project3(-3.6,3.6,hv0)];
+    ctx3.beginPath();
+    ctx3.moveTo(fp[0].x, fp[0].y); ctx3.lineTo(fp[1].x, fp[1].y); ctx3.lineTo(fp[2].x, fp[2].y); ctx3.lineTo(fp[3].x, fp[3].y);
+    ctx3.closePath();
+    ctx3.fillStyle='rgba(255,176,0,0.20)'; ctx3.fill();
+  }
   var wire=document.getElementById('optWire').checked;
   var faces=[];
   for(var j=0;j<N;j++){
@@ -2104,6 +2117,49 @@ function draw3D(){
     } else {
       ctx3.fill();
     }
+  }
+  // lit volume: the surface glows gold, its rim glows, and lines drop from the corners to z = 0
+  if(intRegion3 && hv0!==null){
+    var pulse3=0.5+0.5*Math.sin(intPulse);
+    ctx3.fillStyle='rgba(255,176,0,'+(0.20+0.12*pulse3).toFixed(3)+')';
+    for(var k2=0;k2<faces.length;k2++){
+      var pts2=faces[k2].pts;
+      ctx3.beginPath();
+      ctx3.moveTo(pts2[0].x,pts2[0].y);
+      ctx3.lineTo(pts2[1].x,pts2[1].y);
+      ctx3.lineTo(pts2[2].x,pts2[2].y);
+      ctx3.lineTo(pts2[3].x,pts2[3].y);
+      ctx3.closePath();
+      ctx3.fill();
+    }
+    ctx3.save();
+    ctx3.shadowColor='rgba(255,176,0,0.95)'; ctx3.shadowBlur=8+10*pulse3;
+    ctx3.strokeStyle='#e8a812'; ctx3.lineWidth=2.5; ctx3.lineJoin='round';
+    function rim(points){
+      ctx3.beginPath();
+      var started=false;
+      points.forEach(function(p){
+        if(!p){ started=false; return; }
+        if(!started){ ctx3.moveTo(p.x, p.y); started=true; } else ctx3.lineTo(p.x, p.y);
+      });
+      ctx3.stroke();
+    }
+    var edgeA=[], edgeB=[], edgeC=[], edgeD=[];
+    for(var ei=0; ei<=N; ei++){
+      var ex=-3.6+7.2*ei/N;
+      edgeA.push(vals[0][ei]===null?null:project3(ex,-3.6,hv(vals[0][ei])));
+      edgeB.push(vals[N][ei]===null?null:project3(ex,3.6,hv(vals[N][ei])));
+      edgeC.push(vals[ei][0]===null?null:project3(-3.6,ex,hv(vals[ei][0])));
+      edgeD.push(vals[ei][N]===null?null:project3(3.6,ex,hv(vals[ei][N])));
+    }
+    rim(edgeA); rim(edgeB); rim(edgeC); rim(edgeD);
+    ctx3.lineWidth=2;
+    [[-3.6,-3.6,vals[0][0]],[3.6,-3.6,vals[0][N]],[-3.6,3.6,vals[N][0]],[3.6,3.6,vals[N][N]]].forEach(function(cn){
+      if(cn[2]===null) return;
+      var top=project3(cn[0],cn[1],hv(cn[2])), bot=project3(cn[0],cn[1],hv0);
+      ctx3.beginPath(); ctx3.moveTo(top.x, top.y); ctx3.lineTo(bot.x, bot.y); ctx3.stroke();
+    });
+    ctx3.restore();
   }
   drawAxes3D(dark);
 }
