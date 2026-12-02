@@ -101,6 +101,12 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FAIL ') + m); if (!c) pro
   ok(w.intRegion && w.intRegion.a === -6 && w.intRegion.b === 6, 'pressing ∫ₐᵇ marks the integral region between the range bounds');
   ok(d.getElementById('intResult').textContent.indexOf('∫ from -6 to 6') > -1, 'the integral value is reported for the same bounds');
 
+  // derivative curves carry their own colours: yellow f′ and purple f″
+  d.querySelector('[data-action="deriv"]').click(); await sleep(100);
+  const dtxt = d.getElementById('intResult').textContent;
+  ok(dtxt.indexOf('Yellow dashed') > -1 && dtxt.indexOf('Purple dash-dot') > -1, 'derivative curves are labelled yellow (f′) and purple (f″), not the function blue');
+  d.querySelector('[data-action="deriv"]').click(); await sleep(50);
+
   // 3D with a constant
   d.getElementById('tab3d').click(); await sleep(200);
   inp.value = 'sin(a*x)*cos(b*y)'; inp.dispatchEvent(new w.Event('input', { bubbles: true })); await sleep(900);

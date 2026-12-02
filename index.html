@@ -452,6 +452,9 @@ var FN_COLORS = [
   {light:'#0e7c86', dark:'#4fd1c5'}
 ];
 function colorFor(i){ var c=FN_COLORS[i%FN_COLORS.length]; return isDark()?c.dark:c.light; }
+var DERIV1={light:'#d9a404', dark:'#ffd94d'};  // f′ — yellow
+var DERIV2={light:'#9333ea', dark:'#c084fc'};  // f″ — purple
+function derivColor(which){ var c=(which===1)?DERIV1:DERIV2; return isDark()?c.dark:c.light; }
 function plotBg(){ var v=getComputedStyle(document.documentElement).getPropertyValue('--plot-bg'); return v?v.trim():'#ffffff'; }
 
 /* ---------- expression parser: tokenizer + recursive-descent parser ----------
@@ -1342,7 +1345,7 @@ function toggleDeriv(){
   var box=document.getElementById('intResult');
   if(showDeriv){
     fitView2(); draw2D();
-    showIntBox('Dashed curve = f′(x), the first derivative.\nDash-dot curve = f″(x), the second derivative.\nBoth are computed numerically from f — where f′ crosses zero, f has a min or max; where f″ changes sign, f changes concavity.');
+    showIntBox('Yellow dashed curve = f′(x), the first derivative.\nPurple dash-dot curve = f″(x), the second derivative.\nBoth are computed numerically from f — where f′ crosses zero, f has a min or max; where f″ changes sign, f changes concavity.');
     if(window.innerWidth<=900){
       var wrap=document.getElementById('canvas2dWrap');
       if(wrap && wrap.scrollIntoView){ try{ wrap.scrollIntoView({block:'center', behavior:'smooth'}); }catch(e){} }
@@ -1685,9 +1688,9 @@ function draw2D(){
   // first and second derivatives of the first function (f′ f″ key)
   if(showDeriv && lastSeries.length){
     var dvv=derivSeries(lastSeries[0].pts);
-    strokeSeries(dvv.d1, lastSeries[0].color, 2, true, [7,4]);
-    strokeSeries(dvv.d2, lastSeries[0].color, 2, true, [10,3,2,3]);
-    [['f′', dvv.d1], ['f″', dvv.d2]].forEach(function(pair){
+    strokeSeries(dvv.d1, derivColor(1), 2, true, [7,4]);
+    strokeSeries(dvv.d2, derivColor(2), 2, true, [10,3,2,3]);
+    [['f′', dvv.d1, derivColor(1)], ['f″', dvv.d2, derivColor(2)]].forEach(function(pair){
       var arr=pair[1], lastD=null;
       for(var di=arr.length-1; di>=0; di--){ if(arr[di].y!==null){ lastD=arr[di]; break; } }
       if(lastD && lastD.y>v.ymin && lastD.y<v.ymax){
@@ -1696,7 +1699,7 @@ function draw2D(){
         ctx.lineWidth=4; ctx.lineJoin='round'; ctx.strokeStyle=plotBg();
         var dtx=Math.min(W-8, X(lastD.x)-4), dty=Y(lastD.y)-8;
         ctx.strokeText(pair[0], dtx, dty);
-        ctx.fillStyle=lastSeries[0].color; ctx.fillText(pair[0], dtx, dty);
+        ctx.fillStyle=pair[2]; ctx.fillText(pair[0], dtx, dty);
         ctx.restore();
       }
     });
