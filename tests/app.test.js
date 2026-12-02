@@ -1,0 +1,95 @@
+/* App-level smoke test of the sliders: runs the real index.html in jsdom with a stubbed canvas.
+   Needs jsdom:  npm i --no-save jsdom   then   node tests/app.test.js */
+const { JSDOM, VirtualConsole } = require('jsdom');
+const fs = require('fs');
+const html = fs.readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8');
+const errors = [];
+const vc = new VirtualConsole();
+vc.on('jsdomError', e => errors.push('jsdomError: ' + (e.detail && e.detail.stack || e.message).split('\n').slice(0,3).join(' | ')));
+vc.on('error', e => errors.push('console.error: ' + e));
+const dom = new JSDOM(html, {
+  url: 'https://example.test/plots-lab/index.html?f=a*sin(b*x)&p=a:2.5,b:3',
+  runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
+  beforeParse(w) {
+    const ctx = new Proxy({}, { get(t, k) {
+      if (k === 'measureText') return () => ({ width: 10 });
+      if (k === 'canvas') return {};
+      if (k === 'createLinearGradient' || k === 'createRadialGradient') return () => ({ addColorStop() {} });
+      if (k === 'getImageData') return () => ({ data: new Uint8ClampedArray(4) });
+      if (k in t) return t[k];
+      return function () {};
+    }, set(t, k, v) { t[k] = v; return true; } });
+    w.HTMLCanvasElement.prototype.getContext = () => ctx;
+    w.HTMLCanvasElement.prototype.toBlob = function (cb) { cb(new w.Blob([''])); };
+    w.matchMedia = w.matchMedia || (q => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
+    w.ResizeObserver = class { observe() {} disconnect() {} };
+    w.Worker = undefined;                       // force the main-thread fallback for 3D
+    Object.defineProperty(w.HTMLElement.prototype, 'clientWidth', { get() { return 800; } });
+    Object.defineProperty(w.HTMLElement.prototype, 'clientHeight', { get() { return 500; } });
+    w.HTMLElement.prototype.getBoundingClientRect = function () { return { left: 0, top: 0, width: 800, height: 500, right: 800, bottom: 500 }; };
+    w.HTMLElement.prototype.scrollIntoView = function () {};
+  }
+});
+const w = dom.window, d = w.document;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const ok = (c, m) => { console.log((c ? '  ok   ' : '  FAIL ') + m); if (!c) process.exitCode = 1; };
+(async () => {
+  await sleep(900);
+  const panel = d.getElementById('paramPanel');
+  ok(panel.style.display === 'block', 'panel is shown for a*sin(b*x) opened from a share link');
+  ok(d.getElementById('prange-a') && d.getElementById('prange-b') && !d.getElementById('prange-c'), 'one slider for a and one for b, none for c');
+  ok(d.getElementById('pnum-a').value === '2.5' && d.getElementById('pnum-b').value === '3', 'values from ?p=a:2.5,b:3 are applied');
+  ok(/a = 2\.5, b = 3/.test(d.getElementById('plotTitle').textContent), 'plot title shows the values: ' + d.getElementById('plotTitle').textContent.trim());
+
+  const rangeA = d.getElementById('prange-a');
+  const before = rangeA;
+  rangeA.value = '4'; rangeA.dispatchEvent(new w.Event('input', { bubbles: true }));
+  await sleep(100);
+  ok(d.getElementById('prange-a') === before, 'dragging does not rebuild the slider element');
+  ok(/a = 4/.test(d.getElementById('plotTitle').textContent), 're-plotted with a = 4');
+  await sleep(600);
+  ok(/p=a%3A4%2Cb%3A3|p=a:4,b:3/.test(w.location.search), 'share link updated after a pause: ' + w.location.search);
+
+  const num = d.getElementById('pnum-b');
+  num.value = '-2.25'; num.dispatchEvent(new w.Event('input', { bubbles: true }));
+  await sleep(100);
+  ok(/b = -2\.25/.test(d.getElementById('plotTitle').textContent) && d.getElementById('prange-b').value === '-2.25', 'typing an exact value moves the slider too');
+
+  // animation
+  d.querySelector('[data-param="a"]').click();
+  const a0 = d.getElementById('pnum-a').value;
+  await sleep(500);
+  const a1 = d.getElementById('pnum-a').value;
+  ok(a0 !== a1 && d.querySelector('[data-param="a"]').textContent === '⏸', 'animation moves a (' + a0 + ' -> ' + a1 + ') and shows pause');
+  d.querySelector('[data-param="a"]').click();
+  const stopAt = d.getElementById('pnum-a').value; await sleep(300);
+  ok(d.getElementById('pnum-a').value === stopAt && d.querySelector('[data-param="a"]').textContent === '▶', 'pause stops it');
+
+  // editing the formula changes which sliders exist
+  const inp = d.getElementById('expr');
+  inp.value = 'a*x^2 + c'; inp.dispatchEvent(new w.Event('input', { bubbles: true }));
+  await sleep(700);
+  ok(d.getElementById('prange-c') && !d.getElementById('prange-b'), 'sliders follow the formula (a, c now)');
+  ok(d.getElementById('pnum-a').value === stopAt, 'a keeps its value (' + stopAt + ') across the rebuild');
+  inp.value = 'sin(x)'; inp.dispatchEvent(new w.Event('input', { bubbles: true }));
+  await sleep(700);
+  ok(panel.style.display === 'none' && !/p=/.test(w.location.search), 'no constants -> panel hidden and no p= in the link');
+
+  // invalid input keeps the last panel (no flicker while typing)
+  inp.value = 'a*sin(b*'; inp.dispatchEvent(new w.Event('input', { bubbles: true })); await sleep(700);
+  ok(inp.classList.contains('invalid'), 'half-typed expression is flagged invalid without crashing');
+
+  // 3D with a constant
+  d.getElementById('tab3d').click(); await sleep(200);
+  inp.value = 'sin(a*x)*cos(b*y)'; inp.dispatchEvent(new w.Event('input', { bubbles: true })); await sleep(900);
+  ok(d.getElementById('prange-a') && d.getElementById('prange-b'), '3D mode shows sliders too');
+  const r = d.getElementById('prange-b'); r.value = '2'; r.dispatchEvent(new w.Event('input', { bubbles: true })); await sleep(300);
+  ok(/b = 2/.test(d.getElementById('plotTitle').textContent), '3D surface rebuilt after moving a slider');
+
+  // keypad keys
+  ok(d.querySelectorAll('#kp-adv [data-ins="a"], #kp-adv [data-ins="b"], #kp-adv [data-ins="c"], #kp-adv [data-ins="d"]').length === 4, 'keypad has a b c d keys');
+
+  console.log(errors.length ? '\nPAGE ERRORS:\n' + errors.join('\n') : '\nno page errors');
+  if (errors.length) process.exitCode = 1;
+  process.exit();
+})();

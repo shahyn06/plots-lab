@@ -51,3 +51,7 @@ The math parts (parser, derivatives, integrals, auto-scale) have a small test su
 ## Releasing
 
 Bump `VERSION` in `sw.js` on every release. It names the cache, and changing it clears the old one on installed copies.
+
+An app-level check of the sliders runs the real page in jsdom:
+
+    npm i --no-save jsdom && node tests/app.test.js

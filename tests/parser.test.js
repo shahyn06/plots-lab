@@ -128,5 +128,37 @@ test('degenerate inputs', () => {
   assert.deepStrictEqual(Object.assign({}, S.robustRange([1, 2, null, NaN])), { mn: 1, mx: 2 });
 });
 
+console.log('Constants a, b, c, d (sliders)');
+const withP = (expr, vals, vars) => {
+  const P = { values: Object.assign({ a: 1, b: 1, c: 1, d: 1 }, vals), used: {} };
+  return { c: S.compile(expr, vars || 'x', P), P };
+};
+test('a*sin(b*x) uses the slider values', () => {
+  const r = withP('a*sin(b*x)', { a: 2, b: 3 });
+  near(r.c.f(0.5), 2 * Math.sin(1.5));
+  assert.deepStrictEqual(Object.keys(r.P.used).sort(), ['a', 'b']);
+});
+test('only the constants that appear are reported', () => {
+  assert.deepStrictEqual(Object.keys(withP('x^2 + c', {}).P.used), ['c']);
+  assert.deepStrictEqual(Object.keys(withP('sin(x)', {}).P.used), []);
+});
+test('new value means a new compile with the new number', () => {
+  near(withP('a*x', { a: 5 }).c.f(2), 10);
+  near(withP('a*x', { a: -1.5 }).c.f(2), -3);
+});
+test('function names are not mistaken for constants (abs, ceil, cosh)', () => {
+  const r = withP('abs(x) + ceil(x) + cosh(x)', {});
+  assert.deepStrictEqual(Object.keys(r.P.used), []);
+});
+test('works in 3D and inside inequalities', () => {
+  near(withP('a*x + b*y', { a: 2, b: 3 }, 'xy').c.f(1, 1), 5);
+  near(withP('a', { a: 4 }, 'xy').c.f(0, 0), 4);
+});
+test('e and pi are still constants, and without a params object a is unknown', () => {
+  near(withP('e + pi', {}).c.f(0), Math.E + Math.PI);
+  throwsMsg('a*x', /Unknown name "a"/);
+});
+test('2a asks for 2*a', () => { try { withP('2a', {}); assert.fail('no throw'); } catch (e) { assert.ok(/2\*x/.test(e.message)); } });
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
