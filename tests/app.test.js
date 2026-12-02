@@ -79,6 +79,14 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FAIL ') + m); if (!c) pro
   inp.value = 'a*sin(b*'; inp.dispatchEvent(new w.Event('input', { bubbles: true })); await sleep(700);
   ok(inp.classList.contains('invalid'), 'half-typed expression is flagged invalid without crashing');
 
+  // pretty math: chips, plot title and the under-input preview are typeset
+  const chipX2 = d.querySelector('#examples .chip[data-example="x^2"]');
+  ok(chipX2 && chipX2.innerHTML.indexOf('<sup>2</sup>') > -1, 'example chip x^2 is typeset with a superscript');
+  ok(d.getElementById('plotTitle').innerHTML.indexOf('class="fn"') > -1, 'plot title is typeset (upright function names)');
+  inp.value = '1/x'; inp.dispatchEvent(new w.Event('input', { bubbles: true })); await sleep(700);
+  const pv = d.querySelector('.fn-pretty');
+  ok(pv && pv.innerHTML.indexOf('class="frac"') > -1, 'typing 1/x shows a stacked fraction in the preview under the input');
+
   // 3D with a constant
   d.getElementById('tab3d').click(); await sleep(200);
   inp.value = 'sin(a*x)*cos(b*y)'; inp.dispatchEvent(new w.Event('input', { bubbles: true })); await sleep(900);
