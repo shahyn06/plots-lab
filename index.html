@@ -427,6 +427,7 @@ var view2 = null;          // persistent 2D view {xmin,xmax,ymin,ymax}
 var curView = null;        // effective view used by the last draw
 var lastSeries = [];       // 2D samples per function [{pts,color,name}]
 var showIntCurve = false;  // draw antiderivative of first function
+var intRegion = null;      // {a, b}: definite-integral region shaded under the first curve
 var showDeriv = false;     // draw f′ and f″ of first function
 function isDark(){ return false; } /* page is fixed to a white light theme */
 var coarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
@@ -1137,6 +1138,7 @@ function getRange(idA,idB,defA,defB){
 
 /* ---------- main plot dispatcher ---------- */
 function plot(resetView){
+  intRegion=null;
   updatePreviews();
   var inputs=rowInputs();
   var used = mode==='3d' ? inputs.slice(0,1) : inputs;
@@ -1363,12 +1365,14 @@ function definiteIntegral(){
   }
   var lines=[];
   if(mode==='2d'){
-    var xr=getRange('xmin','xmax',-6,6);
+    var xr=getRange('xmin','xmax',-6,6), anyFn=false;
     fns.forEach(function(c){
       if(!c.f || c.ineq) return;
+      anyFn=true;
       lines.push('∫ from '+fmt(xr[0])+' to '+fmt(xr[1])+'  '+c.name+'(x) dx  ≈  '+fmt(snapZero(simpson(c.f, xr[0], xr[1], 2000))));
     });
     if(!lines.length) lines.push('Nothing to integrate — inequalities shade a region instead. Put a plain function in a row to integrate it.');
+    if(anyFn){ intRegion={a:xr[0], b:xr[1]}; draw2D(); }
   } else if(fns[0].ineq){
     lines.push('In 3D, ∫ₐᵇ gives the volume under a surface — the current expression is an inequality (drawn as a flat region), so there is no volume to compute.');
   } else {
@@ -1612,6 +1616,26 @@ function draw2D(){
     }
     ctx.stroke();
     ctx.restore();
+  }
+  // definite-integral region: a glowing violet shade under the first curve, between the bounds
+  if(intRegion && lastSeries.length && lastSeries[0].f){
+    var valid=lastSeries[0].pts.filter(function(p){ return p.y!==null && p.x>=intRegion.a-1e-9 && p.x<=intRegion.b+1e-9; });
+    if(valid.length>1){
+      ctx.save();
+      ctx.beginPath();
+      valid.forEach(function(p, i){ var px=X(p.x), py=Y(Math.max(v.ymin, Math.min(v.ymax, p.y))); if(i===0) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
+      ctx.lineTo(X(valid[valid.length-1].x), Y(0));
+      ctx.lineTo(X(valid[0].x), Y(0));
+      ctx.closePath();
+      ctx.shadowColor='rgba(168,85,247,0.95)'; ctx.shadowBlur=16;
+      ctx.fillStyle='rgba(147,51,234,0.30)'; ctx.fill();
+      ctx.shadowBlur=0;
+      ctx.strokeStyle='#9333ea'; ctx.lineWidth=2; ctx.setLineDash([5,4]);
+      [valid[0], valid[valid.length-1]].forEach(function(p){
+        ctx.beginPath(); ctx.moveTo(X(p.x), Y(0)); ctx.lineTo(X(p.x), Y(Math.max(v.ymin, Math.min(v.ymax, p.y)))); ctx.stroke();
+      });
+      ctx.restore();
+    }
   }
   lastSeries.forEach(function(s){ strokeSeries(s.pts, s.color, 3, false); });
   // antiderivative curve of the first function (∫ dx key)

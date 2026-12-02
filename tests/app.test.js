@@ -95,6 +95,12 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FAIL ') + m); if (!c) pro
   const pv = d.querySelector('.fn-pretty');
   ok(pv && pv.innerHTML.indexOf('class="frac"') > -1, 'typing 1/x shows a stacked fraction in the preview under the input');
 
+  // definite integral marks a shaded region between the bounds
+  inp.value = 'x^2'; inp.dispatchEvent(new w.Event('input', { bubbles: true })); await sleep(700);
+  d.querySelector('[data-action="intdef"]').click(); await sleep(100);
+  ok(w.intRegion && w.intRegion.a === -6 && w.intRegion.b === 6, 'pressing ∫ₐᵇ marks the integral region between the range bounds');
+  ok(d.getElementById('intResult').textContent.indexOf('∫ from -6 to 6') > -1, 'the integral value is reported for the same bounds');
+
   // 3D with a constant
   d.getElementById('tab3d').click(); await sleep(200);
   inp.value = 'sin(a*x)*cos(b*y)'; inp.dispatchEvent(new w.Event('input', { bubbles: true })); await sleep(900);

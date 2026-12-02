@@ -3,7 +3,7 @@
    and each visit quietly fetches a fresh copy for the next open. So a new release
    reaches users without anyone having to clear anything.
    Bump VERSION on every release: it also clears the old caches on activate. */
-const VERSION = "v14";
+const VERSION = "v15";
 const CACHE = "plots-lab-" + VERSION;
 const ASSETS = [
   "./", "./index.html", "./manifest.webmanifest", "./icon.svg",
