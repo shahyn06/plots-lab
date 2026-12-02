@@ -146,6 +146,8 @@ body.mode3d .y-range{display:block}
 .checkrow{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:13px}
 .checkrow label{display:flex;align-items:center;gap:7px;text-transform:none;letter-spacing:0;font-size:13px;color:var(--ink);margin:0;cursor:pointer;padding:6px 0}
 .checkrow input{width:18px;height:18px;min-height:18px;accent-color:var(--blue)}
+#cwRange{align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+#cwRange input{width:76px;border:2px solid var(--line2);padding:6px 8px;background:var(--paper);color:var(--ink);font-family:"JetBrains Mono",monospace;border-radius:8px}
 /* Plot area */
 .plot-card{border:2px solid var(--ink);background:var(--paper);padding:0;overflow:hidden;border-radius:14px;box-shadow:5px 6px 0 var(--shadow)}
 .plot-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:2px dashed var(--line2);background:var(--paper2)}
@@ -382,6 +384,8 @@ kbd{font-family:"JetBrains Mono",monospace;font-size:12px;border:1px solid var(-
         <label><input type="checkbox" id="optWire"> Wireframe</label>
         <label><input type="checkbox" id="optPlanes"> Coordinate planes</label>
         <label><input type="checkbox" id="optSpin"> Auto-rotate</label>
+        <label><input type="checkbox" id="optColdWarm"> Cold–Warm colors</label>
+        <span id="cwRange" style="display:none">z from <input id="cwMin" type="number" step="any" placeholder="auto" aria-label="colour range minimum"> to <input id="cwMax" type="number" step="any" placeholder="auto" aria-label="colour range maximum"></span>
       </div>
     </section>
 
@@ -1131,6 +1135,13 @@ document.getElementById('optGrid').addEventListener('change', function(){ draw2D
 document.getElementById('optEqual').addEventListener('change', function(){ draw2D(); });
 document.getElementById('optWire').addEventListener('change', function(){ draw3D(); });
 document.getElementById('optPlanes').addEventListener('change', function(){ draw3D(); });
+document.getElementById('optColdWarm').addEventListener('change', function(){
+  document.getElementById('cwRange').style.display = this.checked ? 'inline-flex' : 'none';
+  draw3D();
+});
+['cwMin','cwMax'].forEach(function(id){
+  document.getElementById(id).addEventListener('input', function(){ draw3D(); });
+});
 ['xmin','xmax','ymin','ymax'].forEach(function(id){
   document.getElementById(id).addEventListener('input', function(){ rangeAuto3=false; schedulePlot(true); });
 });
@@ -1995,6 +2006,13 @@ function surfColor(t, dark){
   var r=Math.round(a[0]+(b[0]-a[0])*u), g=Math.round(a[1]+(b[1]-a[1])*u), bl=Math.round(a[2]+(b[2]-a[2])*u);
   return 'rgb('+r+','+g+','+bl+')';
 }
+/* the classic cool–warm scale: cold blue for low values, warm red for high */
+function coolWarmColor(t){
+  var stops=[[59,76,192],[140,164,224],[221,221,221],[226,150,128],[180,4,38]];
+  var x=Math.max(0, Math.min(1, t))*(stops.length-1), k=Math.floor(x), u=x-k;
+  var a=stops[k], b=stops[Math.min(stops.length-1, k+1)];
+  return 'rgb('+Math.round(a[0]+(b[0]-a[0])*u)+','+Math.round(a[1]+(b[1]-a[1])*u)+','+Math.round(a[2]+(b[2]-a[2])*u)+')';
+}
 // The worker gets the same function table as the main thread, built from
 // FN_TABLE itself, so adding a function in one place can't break 3D.
 function workerFnTable(){
@@ -2198,6 +2216,26 @@ function drawAxes3D(dark, oX, oY, oZ){
   ctx3.strokeText('y', ly.x-5, ly.y+6); ctx3.fillStyle=cY; ctx3.fillText('y', ly.x-5, ly.y+6);
   ctx3.strokeText('z', lz.x-5, lz.y+6); ctx3.fillStyle=cZ; ctx3.fillText('z', lz.x-5, lz.y+6);
 }
+/* the cold–warm legend: a vertical gradient bar with the numbers it spans */
+function drawColorBar(lo, hi, dark){
+  var bw=16, bx=P3W-bw-46, by=52, bh=Math.max(80, Math.min(320, P3H-150));
+  ctx3.save();
+  var grad=ctx3.createLinearGradient(0, by+bh, 0, by);
+  for(var s=0;s<=8;s++) grad.addColorStop(s/8, coolWarmColor(s/8));
+  ctx3.fillStyle=grad;
+  ctx3.fillRect(bx, by, bw, bh);
+  ctx3.lineWidth=1; ctx3.strokeStyle=dark?'#5a7bb8':'#9db9e8';
+  ctx3.strokeRect(bx, by, bw, bh);
+  ctx3.font='700 12px "JetBrains Mono", monospace';
+  ctx3.fillStyle=dark?'#eaf2ff':'#1c2f5e';
+  ctx3.textAlign='left'; ctx3.textBaseline='middle';
+  ctx3.fillText(fmt(hi), bx+bw+6, by+2);
+  ctx3.fillText(fmt(lo), bx+bw+6, by+bh-2);
+  ctx3.translate(bx-9, by+bh/2); ctx3.rotate(-Math.PI/2);
+  ctx3.textAlign='center';
+  ctx3.fillText('f(x, y)', 0, 0);
+  ctx3.restore();
+}
 /* Translucent coordinate planes (xy, xz, yz through the origin):
    a soft foggy fill plus a grid of squares, drawn under the surface. */
 function planeQuad(corners, fill, grid){
@@ -2256,6 +2294,17 @@ function draw3D(){
   if(document.getElementById('optPlanes').checked) drawPlanes3D(dark, oX, oY, oZ);
   var hv0 = intRegion3 ? Math.max(-1.75, Math.min(1.75, hv(0))) : null;
   var wire=document.getElementById('optWire').checked;
+  // cold–warm colour scale: values map onto [cwLo, cwHi] — the surface's own
+  // min/max unless the user typed his own colour range in the cw boxes
+  var cwOn=document.getElementById('optColdWarm').checked;
+  var cwLo=mn, cwHi=mx;
+  if(cwOn){
+    var cwA=parseFloat(document.getElementById('cwMin').value), cwB=parseFloat(document.getElementById('cwMax').value);
+    if(isFinite(cwA)) cwLo=cwA;
+    if(isFinite(cwB)) cwHi=cwB;
+    if(!(cwHi>cwLo)){ cwLo=mn; cwHi=mx; }
+    if(cwHi-cwLo<1e-12) cwHi=cwLo+1;
+  }
   var faces=[];
   // while the user is dragging (or the surface is auto-spinning) draw every
   // second cell — the full smooth mesh comes back the moment it settles
@@ -2271,7 +2320,8 @@ function draw3D(){
         pts:[p00,p10,p11,p01],
         d:(p00.d+p10.d+p01.d+p11.d)/4,
         t:(((v00-mn)/span)+((v10-mn)/span)+((v01-mn)/span)+((v11-mn)/span))/4,
-        frx:(i+st3/2)/N, fry:(j+st3/2)/N
+        frx:(i+st3/2)/N, fry:(j+st3/2)/N,
+        av:(v00+v10+v01+v11)/4
       });
     }
   }
@@ -2284,7 +2334,7 @@ function draw3D(){
     ctx3.lineTo(pts[2].x,pts[2].y);
     ctx3.lineTo(pts[3].x,pts[3].y);
     ctx3.closePath();
-    ctx3.fillStyle=surfColor(f.t, dark);
+    ctx3.fillStyle = cwOn ? coolWarmColor((f.av-cwLo)/(cwHi-cwLo)) : surfColor(f.t, dark);
     if(wire){
       ctx3.globalAlpha=0.25; ctx3.fill(); ctx3.globalAlpha=1;
       ctx3.lineWidth=1;
@@ -2393,6 +2443,7 @@ function draw3D(){
     }
   }
   drawAxes3D(dark, oX, oY, oZ);
+  if(cwOn) drawColorBar(cwLo, cwHi, dark);
 }
 function requestDraw3D(){
   if(draw3Queued) return;

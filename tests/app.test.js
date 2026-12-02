@@ -176,6 +176,16 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FAIL ') + m); if (!c) pro
   ok(w.intRegion3 && w.intRegion3.kind === 'vol' && w.intRegion3.x1 === 10, 'editing an integral bound updates the lit region at once');
   ok(d.getElementById('intResult').textContent.indexOf('10') > -1, 'the integral value is recomputed live too');
 
+  // cold–warm colour scale with a user-set range and a legend bar
+  const cwBox = d.getElementById('optColdWarm');
+  cwBox.checked = true; cwBox.dispatchEvent(new w.Event('change', { bubbles: true })); await sleep(150);
+  ok(d.getElementById('cwRange').style.display === 'inline-flex', 'cold–warm reveals its range boxes');
+  ok(w.coolWarmColor(0) === 'rgb(59,76,192)' && w.coolWarmColor(1) === 'rgb(180,4,38)', 'cold–warm runs from cold blue to warm red');
+  const cwMaxEl = d.getElementById('cwMax');
+  d.getElementById('cwMin').value = '-5'; cwMaxEl.value = '5';
+  cwMaxEl.dispatchEvent(new w.Event('input', { bubbles: true })); await sleep(150);
+  ok(errors.length === 0, 'drawing with a user-set colour range raises no errors');
+
   // keypad keys
   ok(d.querySelectorAll('#kp-adv [data-ins="a"], #kp-adv [data-ins="b"], #kp-adv [data-ins="c"], #kp-adv [data-ins="d"]').length === 4, 'keypad has a b c d keys');
 
