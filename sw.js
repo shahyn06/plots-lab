@@ -1,6 +1,12 @@
-/* Plots Lab — offline service worker (cache-first, everything is local) */
-const CACHE = "plots-lab-v1";
+/* Plots Lab — offline service worker.
+   Stale-while-revalidate: the app opens instantly from the cache (works offline),
+   and each visit quietly fetches a fresh copy for the next open. So a new release
+   reaches users without anyone having to clear anything.
+   Bump VERSION on every release: it also clears the old caches on activate. */
+const VERSION = "v8";
+const CACHE = "plots-lab-" + VERSION;
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
+const FONT_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -17,15 +23,27 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") return;
-  event.respondWith(
-    caches.match(event.request, { ignoreSearch: false }).then((hit) => {
-      if (hit) return hit;
-      return fetch(event.request).then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((cache) => cache.put(event.request, copy));
-        return res;
-      });
-    })
-  );
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin && FONT_HOSTS.indexOf(url.hostname) < 0) return;
+
+  const isNav = req.mode === "navigate";
+  // Share links look like index.html?f=sin(x): store and match them under the plain
+  // page URL, otherwise a shared link would miss the cache and fail offline.
+  const key = isNav ? new Request(url.origin + url.pathname) : req;
+
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const hit = await cache.match(key);
+    const refresh = fetch(req).then((res) => {
+      if (res && (res.ok || res.type === "opaque")) cache.put(key, res.clone());
+      return res;
+    }).catch(() => null);
+    if (hit) { event.waitUntil(refresh); return hit; }
+    const res = await refresh;
+    if (res) return res;
+    if (isNav) { const fallback = await cache.match("./index.html"); if (fallback) return fallback; }
+    return Response.error();
+  })());
 });

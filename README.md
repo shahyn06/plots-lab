@@ -39,3 +39,15 @@ You can also just download `index.html` from this repo and open it in any browse
 | `icon.svg` | App icon |
 
 By Saeed Shahyn
+
+## Tests
+
+The math parts (parser, derivatives, integrals, auto-scale) have a small test suite that needs only Node:
+
+    node tests/parser.test.js
+
+`tests/load.js` pulls the pure functions straight out of `index.html`, so the app stays a single file.
+
+## Releasing
+
+Bump `VERSION` in `sw.js` on every release. It names the cache, and changing it clears the old one on installed copies.

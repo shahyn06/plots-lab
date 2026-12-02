@@ -367,7 +367,7 @@ var FN_TABLE = {
   sin: Math.sin, cos: Math.cos, tan: Math.tan,
   asin: Math.asin, acos: Math.acos, atan: Math.atan,
   sinh: Math.sinh, cosh: Math.cosh, tanh: Math.tanh,
-  exp: Math.exp, log: Math.log, log10: Math.log10,
+  exp: Math.exp, log: Math.log, ln: Math.log, log10: Math.log10,
   sqrt: Math.sqrt, abs: Math.abs, floor: Math.floor, ceil: Math.ceil
 };
 function perr(msg, pos){ var e=new Error(msg); e.pos=(typeof pos==='number')?pos:null; return e; }
@@ -822,17 +822,28 @@ function cumulative(pts){
   return out;
 }
 function derivSeries(pts){
-  // numeric f′ and f″ from evenly spaced samples (central differences)
+  // numeric f′ and f″ from evenly spaced samples: central differences inside,
+  // second-order one-sided differences at the two ends (so the curves reach the edges)
   var d1=[], d2=[], n=pts.length;
-  if(n<3) return {d1:d1, d2:d2};
+  if(n<4) return {d1:d1, d2:d2};
   var h=pts[1].x-pts[0].x;
+  function ok(){ for(var k=0;k<arguments.length;k++){ if(pts[arguments[k]].y===null) return false; } return true; }
   for(var i=0;i<n;i++){
     var v1=null, v2=null;
     if(i>0 && i<n-1){
-      var a=pts[i-1], b=pts[i], c=pts[i+1];
-      if(a.y!==null && b.y!==null && c.y!==null){
-        v1=(c.y-a.y)/(2*h);
-        v2=(c.y-2*b.y+a.y)/(h*h);
+      if(ok(i-1,i,i+1)){
+        v1=(pts[i+1].y-pts[i-1].y)/(2*h);
+        v2=(pts[i+1].y-2*pts[i].y+pts[i-1].y)/(h*h);
+      }
+    } else if(i===0){
+      if(ok(0,1,2,3)){
+        v1=(-3*pts[0].y+4*pts[1].y-pts[2].y)/(2*h);
+        v2=(2*pts[0].y-5*pts[1].y+4*pts[2].y-pts[3].y)/(h*h);
+      }
+    } else {
+      if(ok(n-1,n-2,n-3,n-4)){
+        v1=(3*pts[n-1].y-4*pts[n-2].y+pts[n-3].y)/(2*h);
+        v2=(2*pts[n-1].y-5*pts[n-2].y+4*pts[n-3].y-pts[n-4].y)/(h*h);
       }
     }
     d1.push({x:pts[i].x, y:v1});
@@ -840,20 +851,39 @@ function derivSeries(pts){
   }
   return {d1:d1, d2:d2};
 }
+/*@@robust-range-begin@@*/
+// Auto-scale helper. A function with poles (tan x, 1/x, 1/x²) has min/max in the
+// hundreds or thousands, which squashes everything else into a flat line. When a
+// tiny share of the samples dominates the range we fit the view to the bulk instead.
+// The curve itself is still drawn in full; the line just leaves the screen.
+function robustRange(vals){
+  var v=vals.filter(function(y){ return typeof y==='number' && isFinite(y); });
+  if(!v.length) return {mn:Infinity, mx:-Infinity};
+  v.sort(function(a,b){ return a-b; });
+  var n=v.length, mn=v[0], mx=v[n-1];
+  if(n<20) return {mn:mn, mx:mx};
+  var q10=v[Math.floor(0.10*(n-1))], q90=v[Math.floor(0.90*(n-1))];
+  var inner=q90-q10, full=mx-mn;
+  // keep the full range for ordinary curves, and for spikes whose bulk is flat
+  if(full<=10*inner || inner<=1e-4*full) return {mn:mn, mx:mx};
+  return {mn:Math.max(mn, q10-0.75*inner), mx:Math.min(mx, q90+0.75*inner)};
+}
+function robustRangeOf(pts){
+  return robustRange(pts.map(function(p){ return p.y; }));
+}
+/*@@robust-range-end@@*/
 function fitView2(){
   var xr=getRange('xmin','xmax',-6,6);
   var mn=Infinity, mx=-Infinity;
   fns.forEach(function(c){
     if(!c.f) return;
     var s=sampleFn(c.f, xr[0], xr[1], 400);
-    if(s.mn<mn)mn=s.mn; if(s.mx>mx)mx=s.mx;
-    if(showIntCurve && c===fns[0]){
-      var cum=cumulative(s.pts);
-      cum.forEach(function(p){ if(p.y!==null){ if(p.y<mn)mn=p.y; if(p.y>mx)mx=p.y; } });
-    }
+    function take(pts){ var r=robustRangeOf(pts); if(r.mn<mn)mn=r.mn; if(r.mx>mx)mx=r.mx; }
+    take(s.pts);
+    if(showIntCurve && c===fns[0]) take(cumulative(s.pts));
     if(showDeriv && c===fns[0] && !c.ineq){
       var dv=derivSeries(s.pts);
-      dv.d1.concat(dv.d2).forEach(function(p){ if(p.y!==null){ if(p.y<mn)mn=p.y; if(p.y>mx)mx=p.y; } });
+      take(dv.d1); take(dv.d2);
     }
   });
   var ymin, ymax;
@@ -1267,6 +1297,10 @@ function draw2D(){
 }
 /* hover readout + drag pan + wheel/pinch zoom */
 var ptrs2={}, pan2=null, pinch2=0, hoverPt=null;
+var READOUT_HINT = (window.matchMedia && matchMedia('(hover: none)').matches)
+  ? 'Tap the curve — x, f(x) appear here · drag to pan · pinch to zoom'
+  : 'Move over the curve — x, f(x) appear here · drag to pan · scroll to zoom';
+document.getElementById('readout').textContent = READOUT_HINT;
 function viewFromEvent(e){
   var r=cvs.getBoundingClientRect();
   return {px:e.clientX-r.left, py:e.clientY-r.top, w:r.width, h:r.height};
@@ -1313,7 +1347,11 @@ cvs.addEventListener('pointermove', function(e){
       return;
     }
   }
-  // hover
+  showReadout(info);
+});
+// x, f(x) readout at a pointer position — used for mouse hover and for a tap on touch screens
+function showReadout(info){
+  if(!curView || !lastSeries.length) return;
   var x = curView.xmin + (info.px-PAD2.l)/(info.w-PAD2.l-PAD2.r)*(curView.xmax-curView.xmin);
   if(x<curView.xmin || x>curView.xmax){ return; }
   var parts=['x = '+fmt(x)], bestAll=null;
@@ -1334,12 +1372,18 @@ cvs.addEventListener('pointermove', function(e){
     ctx.strokeStyle=plotBg(); ctx.lineWidth=2; ctx.stroke();
   }
   document.getElementById('readout').textContent=parts.join('   ·   ');
-});
-function endPtr2(e){ delete ptrs2[e.pointerId]; if(!Object.keys(ptrs2).length) pan2=null; pinch2=0; }
+}
+function endPtr2(e){
+  // touch has no hover: a tap (no drag) pins the readout and the dot at that x
+  var tap = e.type==='pointerup' && e.pointerType!=='mouse' && pan2 && !pan2.moved && Object.keys(ptrs2).length===1;
+  delete ptrs2[e.pointerId]; if(!Object.keys(ptrs2).length) pan2=null; pinch2=0;
+  if(tap) showReadout(viewFromEvent(e));
+}
 cvs.addEventListener('pointerup', endPtr2);
 cvs.addEventListener('pointercancel', endPtr2);
-cvs.addEventListener('pointerleave', function(){
-  if(!Object.keys(ptrs2).length){ draw2D(); document.getElementById('readout').textContent='Move over the curve — x, f(x) appear here · drag to pan · scroll to zoom'; }
+cvs.addEventListener('pointerleave', function(e){
+  if(e.pointerType && e.pointerType!=='mouse') return;   // on touch, leave fires right after lift: keep the pinned readout
+  if(!Object.keys(ptrs2).length){ draw2D(); document.getElementById('readout').textContent=READOUT_HINT; }
 });
 cvs.addEventListener('wheel', function(e){
   if(!curView || !view2) return;
@@ -1400,15 +1444,22 @@ function surfColor(t, dark){
   var r=Math.round(a[0]+(b[0]-a[0])*u), g=Math.round(a[1]+(b[1]-a[1])*u), bl=Math.round(a[2]+(b[2]-a[2])*u);
   return 'rgb('+r+','+g+','+bl+')';
 }
+// The worker gets the same function table as the main thread, built from
+// FN_TABLE itself, so adding a function in one place can't break 3D.
+function workerFnTable(){
+  var names=Object.getOwnPropertyNames(Math);
+  return Object.keys(FN_TABLE).map(function(k){
+    var m=names.filter(function(n){ return Math[n]===FN_TABLE[k]; })[0];
+    return k+':Math.'+m;
+  }).join(',');
+}
 var surfWorker=null, surfWorkerState=0, surfReq=0; // state: 0 unknown, 1 ok, 2 unavailable
 function getSurfWorker(){
   if(surfWorkerState===2) return null;
   if(surfWorker) return surfWorker;
   try{
     var src =
-      'var FN_TABLE={sin:Math.sin,cos:Math.cos,tan:Math.tan,asin:Math.asin,acos:Math.acos,atan:Math.atan,' +
-      'sinh:Math.sinh,cosh:Math.cosh,tanh:Math.tanh,exp:Math.exp,log:Math.log,log10:Math.log10,' +
-      'sqrt:Math.sqrt,abs:Math.abs,floor:Math.floor,ceil:Math.ceil};\n' +
+      'var FN_TABLE={' + workerFnTable() + '};\n' +
       'var evalNode=' + evalNode.toString() + ';\n' +
       'onmessage=function(e){var d=e.data,vals=[],mn=Infinity,mx=-Infinity;' +
       'for(var j=0;j<=d.N;j++){var row=[];' +
