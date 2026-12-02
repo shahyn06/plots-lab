@@ -79,6 +79,14 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FAIL ') + m); if (!c) pro
   inp.value = 'a*sin(b*'; inp.dispatchEvent(new w.Event('input', { bubbles: true })); await sleep(700);
   ok(inp.classList.contains('invalid'), 'half-typed expression is flagged invalid without crashing');
 
+  // help lives behind the glowing bulb button in the corner
+  const helpBtn = d.getElementById('helpBtn'), helpOv = d.getElementById('helpOverlay');
+  ok(helpBtn && helpOv && !helpOv.classList.contains('open'), 'tutorial is hidden until the bulb is pressed');
+  helpBtn.click();
+  ok(helpOv.classList.contains('open') && helpBtn.getAttribute('aria-expanded') === 'true', 'pressing the bulb opens the tutorial');
+  d.getElementById('helpClose').click();
+  ok(!helpOv.classList.contains('open'), 'the close button hides the tutorial again');
+
   // pretty math: chips, plot title and the under-input preview are typeset
   const chipX2 = d.querySelector('#examples .chip[data-example="x^2"]');
   ok(chipX2 && chipX2.innerHTML.indexOf('<sup>2</sup>') > -1, 'example chip x^2 is typeset with a superscript');

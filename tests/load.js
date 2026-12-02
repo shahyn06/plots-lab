@@ -17,6 +17,8 @@ const code = [
   slice('var FN_TABLE', '/* ---------- function rows'),          // parser, fmt, inequalities
   slice('function sampleFn', 'function fitView2'),                // sampling, cumulative, derivSeries
   slice('function simpson', 'function definiteIntegral'),
+  html.indexOf('/*@@values-begin@@*/') > -1
+    ? slice('/*@@values-begin@@*/', '/*@@values-end@@*/') : '',
   html.indexOf('/*@@robust-range-begin@@*/') > -1
     ? slice('/*@@robust-range-begin@@*/', '/*@@robust-range-end@@*/') : ''
 ].join('\n');

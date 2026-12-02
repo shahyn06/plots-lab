@@ -55,3 +55,7 @@ Bump `VERSION` in `sw.js` on every release. It names the cache, and changing it 
 An app-level check of the sliders runs the real page in jsdom:
 
     npm i --no-save jsdom && node tests/app.test.js
+
+## Values table
+
+The **Table** button (2D) opens an x / f(x) table for every plotted function. It follows the visible x-range with a 1-2-5 step, or use the from / to / step boxes; **View** snaps back to the visible range and **CSV** downloads the same rows (UTF-8 with a BOM so Excel opens it correctly, full 12-digit precision, blanks where a function is undefined). At most 1000 rows. Tests: `node tests/values.test.js` (maths and CSV) and `node tests/values.app.test.js` (the real page in jsdom); `node tests/duplicates.test.js` fails if a top-level function name is declared twice, because the second one silently replaces the first in a classic script.

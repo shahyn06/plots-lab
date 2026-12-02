@@ -164,7 +164,35 @@ body.mode3d #canvas3dWrap{display:block}
 .stats div:last-child{border-right:0}
 .stats b{display:block;font-size:17px;font-family:"JetBrains Mono",monospace}
 .stats span{font-size:12px;color:var(--muted)}
+/* values table (2D) */
+.btn.small.on{background:var(--blue);color:#fff;border-color:var(--ink)}
+.values-panel{display:none;border-top:2px dashed var(--line2);background:var(--paper)}
+.values-panel.open{display:block}
+body.mode3d .values-panel{display:none!important}
+.values-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 14px;background:var(--paper2);border-bottom:2px solid var(--line)}
+.values-bar label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);font-weight:600}
+.values-bar .vin{width:84px;min-height:38px;border:2px solid var(--line2);border-radius:8px;padding:4px 8px;font-family:"JetBrains Mono",monospace;font-size:14px;background:var(--paper);color:var(--ink)}
+.values-bar .vin.invalid{border-color:var(--red);background:rgba(226,72,58,.07)}
+.values-info{margin-left:auto;font-size:12px;color:var(--muted)}
+.values-scroll{max-height:260px;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.values-scroll:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
+#valuesTable{width:100%;border-collapse:collapse;font-family:"JetBrains Mono",monospace;font-size:13px;font-variant-numeric:tabular-nums}
+#valuesTable th,#valuesTable td{padding:6px 14px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+#valuesTable thead th{position:sticky;top:0;z-index:1;background:var(--paper2);border-bottom:2px solid var(--line2);font-family:"STIX Two Math","Inter",serif;font-size:15px;font-weight:400;color:var(--ink)}
+#valuesTable th:first-child,#valuesTable td:first-child{text-align:left;color:var(--muted);font-weight:600;border-right:2px solid var(--line)}
+#valuesTable tbody tr:nth-child(even){background:rgba(219,234,254,.35)}
+#valuesTable td.na{color:var(--muted);opacity:.7}
+.v-dot{display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid var(--ink);margin-right:6px;vertical-align:-1px}
 .foot{margin-top:18px;color:var(--muted);font-size:13px;line-height:1.7;border:2px dashed var(--line2);background:var(--paper);padding:14px 16px;border-radius:12px}
+/* tutorial lives behind a glowing cartoon bulb in the bottom corner */
+#helpBtn{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:60;width:58px;height:58px;border-radius:50%;border:2.5px solid var(--ink);background:#ffd94d;display:flex;align-items:center;justify-content:center;cursor:pointer;animation:bulbGlow 2.2s ease-in-out infinite}
+#helpBtn:active{transform:translate(2px,2px)}
+@keyframes bulbGlow{0%,100%{box-shadow:3px 3px 0 var(--ink),0 0 8px 2px rgba(255,205,50,.55)}50%{box-shadow:3px 3px 0 var(--ink),0 0 20px 8px rgba(255,205,50,.95)}}
+#helpOverlay{position:fixed;inset:0;z-index:70;background:rgba(18,32,64,.45);display:none;align-items:flex-end;justify-content:center}
+#helpOverlay.open{display:flex}
+.help-panel{background:var(--paper);border:2.5px solid var(--ink);border-bottom:0;border-radius:16px 16px 0 0;box-shadow:0 -4px 0 rgba(18,32,64,.25);width:100%;max-width:720px;max-height:84vh;overflow:auto;padding:20px 22px calc(22px + env(safe-area-inset-bottom));position:relative;color:var(--muted);font-size:14px;line-height:1.7}
+.help-panel h3{font-family:Caveat,Inter,sans-serif;font-size:26px;color:var(--ink);margin:0 36px 8px 0}
+#helpClose{position:absolute;top:12px;right:12px;width:38px;height:38px;border:2px solid var(--line2);background:var(--paper);color:var(--danger);font-weight:700;border-radius:9px;box-shadow:2px 2px 0 var(--shadow);cursor:pointer}
 .foot code{font-family:"JetBrains Mono",monospace;background:var(--panel);padding:1px 5px;border-radius:4px}
 kbd{font-family:"JetBrains Mono",monospace;font-size:12px;border:1px solid var(--line2);padding:1px 5px;border-radius:4px}
 </style>
@@ -333,6 +361,7 @@ kbd{font-family:"JetBrains Mono",monospace;font-size:12px;border:1px solid var(-
           <button type="button" class="btn small" data-action="zoomin">Zoom in</button>
           <button type="button" class="btn small" data-action="zoomout">Zoom out</button>
           <button type="button" class="btn small" data-action="resetview">Reset view</button>
+          <button type="button" class="btn small" id="valuesBtn" data-action="values" aria-pressed="false" aria-controls="valuesPanel">Table</button>
           <button type="button" class="btn small" data-action="export">Export PNG</button>
         </div>
         <div class="plot-tools" id="tools3d" style="display:none">
@@ -358,16 +387,35 @@ kbd{font-family:"JetBrains Mono",monospace;font-size:12px;border:1px solid var(-
         <div><b id="stat2">—</b><span id="stat2label">Minimum f(x)</span></div>
         <div><b id="stat3">—</b><span id="stat3label">Maximum f(x)</span></div>
       </div>
+
+      <div id="valuesPanel" class="values-panel" aria-label="Table of values">
+        <div class="values-bar">
+          <label>from <input id="vFrom" class="vin" type="number" step="any" inputmode="decimal"></label>
+          <label>to <input id="vTo" class="vin" type="number" step="any" inputmode="decimal"></label>
+          <label>step <input id="vStep" class="vin" type="number" step="any" inputmode="decimal"></label>
+          <button type="button" class="btn small" data-action="valuesview" title="Match the visible x-range">View</button>
+          <button type="button" class="btn small" data-action="valuescsv" title="Download as CSV">CSV</button>
+          <span id="vInfo" class="values-info" role="status"></span>
+        </div>
+        <div class="values-scroll" id="valuesScroll" tabindex="0"><table id="valuesTable" aria-label="x and f(x)"></table></div>
+      </div>
     </section>
   </div>
 
-  <div class="foot">
-    <strong>How to write functions:</strong> use <code>+ − * / ^</code> for operations (<code>^</code> is power, so <code>x^2</code> = x²), brackets <code>( )</code>, and functions
-    <code>sin cos tan asin acos atan sinh cosh tanh exp log log10 sqrt abs floor ceil</code>. Constants: <code>pi</code> and <code>e</code>.
-    Multiplication must be explicit: write <code>2*x</code>, not <code>2x</code>. Plots redraw live as you edit; the expression is stored in the page address (<code>?f=…</code>) so a link keeps your graph.
-    Inequalities shade their solution region: write <code>y &gt; x^2</code>, <code>y &lt;= sin(x)</code> or <code>x^2 + y^2 &lt; 4</code> in 2D (the ≤ and ≥ keys are on the keypad; a dashed border means a strict &lt; or &gt;), and in 3D an inequality is drawn as the flat region where it holds. The <code>f′ f″</code> key draws the first and second derivatives of the first function alongside it.
-    In 2D, drag to <strong>pan</strong>, scroll or pinch to <strong>zoom</strong>, and the dots on each curve mark its roots, minimum and maximum. In 3D, drag the surface to <strong>rotate</strong> it, scroll / pinch to zoom, double-tap it to reset the view.
-    On a computer you can also type in the box and press <kbd>Enter</kbd> to plot.
+  <button type="button" id="helpBtn" aria-label="Help: how to write functions" aria-expanded="false" title="Help">
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#1c2f5e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5v1.6M4.9 4.9l1.1 1.1M19.1 4.9L18 6M2.5 12h1.6M21.5 12h-1.6" stroke="#e8a812"/><path d="M12 5a5.5 5.5 0 0 0-3.6 9.6c.7.6 1.1 1.4 1.1 2.4h5c0-1 .4-1.8 1.1-2.4A5.5 5.5 0 0 0 12 5z" fill="#fff7cc"/><path d="M9.7 19.6h4.6M10.4 22h3.2"/></svg>
+  </button>
+  <div id="helpOverlay">
+    <div class="help-panel" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+      <button type="button" id="helpClose" aria-label="Close help">✕</button>
+      <h3 id="helpTitle">How to write functions</h3>
+      Use <code>+ − * / ^</code> for operations (<code>^</code> is power, so <code>x^2</code> = x²), brackets <code>( )</code>, and functions
+      <code>sin cos tan asin acos atan sinh cosh tanh exp log log10 sqrt abs floor ceil</code>. Constants: <code>pi</code> and <code>e</code>.
+      Multiplication must be explicit: write <code>2*x</code>, not <code>2x</code>. Plots redraw live as you edit; the expression is stored in the page address (<code>?f=…</code>) so a link keeps your graph.
+      Inequalities shade their solution region: write <code>y &gt; x^2</code>, <code>y &lt;= sin(x)</code> or <code>x^2 + y^2 &lt; 4</code> in 2D (the ≤ and ≥ keys are on the keypad; a dashed border means a strict &lt; or &gt;), and in 3D an inequality is drawn as the flat region where it holds. The <code>f′ f″</code> key draws the first and second derivatives of the first function alongside it.
+      In 2D, drag to <strong>pan</strong>, scroll or pinch to <strong>zoom</strong>, and the dots on each curve mark its roots, minimum and maximum. In 3D, drag the surface to <strong>rotate</strong> it, scroll / pinch to zoom, double-tap it to reset the view.
+      On a computer you can also type in the box and press <kbd>Enter</kbd> to plot.
+    </div>
   </div>
 </div>
 
@@ -816,6 +864,116 @@ function animTick(ts){
   if(anim) anim.raf=requestAnimationFrame(animTick);
 }
 
+/* ---------- values table: x and f(x) for every plotted function (2D) ---------- */
+/*@@values-begin@@*/
+var VALUES_MAX_ROWS = 1000;
+function vClean(v){ return +v.toPrecision(12); }
+// a 1-2-5 step that gives about ten rows over the range
+function valuesStep(raw){
+  if(!(raw>0) || !isFinite(raw)) return 1;
+  var p=Math.pow(10, Math.floor(Math.log10(raw))), m=raw/p;
+  return vClean((m<1.5 ? 1 : m<3.5 ? 2 : m<7.5 ? 5 : 10) * p);
+}
+function valuesRange(xmin, xmax){
+  var step=valuesStep((xmax-xmin)/10);
+  return {from:vClean(Math.ceil(xmin/step-1e-9)*step), to:vClean(Math.floor(xmax/step+1e-9)*step), step:step};
+}
+// fnList: plain functions of x. A value that is not a finite number becomes null.
+function valuesTable(fnList, from, to, step, maxRows){
+  if(!isFinite(from) || !isFinite(to) || !isFinite(step) || step<=0 || to<from)
+    return {xs:[], cols:[], clamped:false, error:true};
+  var n=Math.floor((to-from)/step+1e-9)+1, clamped=false;
+  if(n>maxRows){ n=maxRows; clamped=true; }
+  var xs=[], i;
+  for(i=0;i<n;i++) xs.push(vClean(from+i*step));
+  var cols=fnList.map(function(f){
+    return xs.map(function(x){
+      var y; try{ y=f(x); }catch(e){ y=NaN; }
+      return (typeof y==='number' && isFinite(y)) ? y : null;
+    });
+  });
+  return {xs:xs, cols:cols, clamped:clamped, error:false};
+}
+function fmtCell(v){
+  if(v===null) return '—';
+  if(v===0) return '0';
+  var a=Math.abs(v), t;
+  if(a>=1e7 || a<1e-4) t=v.toExponential(4).replace(/\.?0+e/,'e').replace('e+','e');
+  else t=''+(+v.toPrecision(7));
+  return t.replace('-','−');
+}
+function csvCell(x){ x=String(x); return /[",\r\n]/.test(x) ? '"'+x.replace(/"/g,'""')+'"' : x; }
+function valuesCSV(headers, table){
+  var lines=[['x'].concat(headers).map(csvCell).join(',')];
+  for(var i=0;i<table.xs.length;i++){
+    var row=[table.xs[i]];
+    for(var c=0;c<table.cols.length;c++){ var v=table.cols[c][i]; row.push(v===null ? '' : vClean(v)); }
+    lines.push(row.join(','));
+  }
+  return '\uFEFF'+lines.join('\r\n')+'\r\n';   // BOM so Excel reads it as UTF-8
+}
+/*@@values-end@@*/
+var valuesOpen=false, valuesCustom=false, valuesTimer=null;
+function valuesFns(){ return fns.filter(function(c){ return !c.ineq && c.f; }); }
+function valuesInputs(){
+  return {from:parseFloat(document.getElementById('vFrom').value),
+          to:parseFloat(document.getElementById('vTo').value),
+          step:parseFloat(document.getElementById('vStep').value)};
+}
+function syncValuesRange(){            // fill from / to / step from the visible x-range
+  if(!view2) return;
+  var r=valuesRange(view2.xmin, view2.xmax);
+  document.getElementById('vFrom').value=r.from;
+  document.getElementById('vTo').value=r.to;
+  document.getElementById('vStep').value=r.step;
+  valuesCustom=false;
+}
+function renderValues(){
+  if(!valuesOpen || mode!=='2d') return;
+  var list=valuesFns(), r=valuesInputs();
+  var t=valuesTable(list.map(function(c){ return c.f; }), r.from, r.to, r.step, VALUES_MAX_ROWS);
+  ['vFrom','vTo','vStep'].forEach(function(id){
+    document.getElementById(id).classList.toggle('invalid', t.error);
+  });
+  var head='<thead><tr><th scope="col"><i>x</i></th>'+list.map(function(c){
+    return '<th scope="col" title="'+escHtml(c.raw)+'"><span class="v-dot" style="background:'+colorFor(c.colorIdx)+'"></span><i>'+c.name+'</i>(<i>x</i>)</th>';
+  }).join('')+'</tr></thead>';
+  var body='<tbody>';
+  for(var i=0;i<t.xs.length;i++){
+    body+='<tr><td>'+fmtCell(t.xs[i])+'</td>'+t.cols.map(function(col){
+      var v=col[i]; return v===null ? '<td class="na">—</td>' : '<td>'+fmtCell(v)+'</td>';
+    }).join('')+'</tr>';
+  }
+  document.getElementById('valuesTable').innerHTML=head+body+'</tbody>';
+  document.getElementById('vInfo').textContent = t.error ? '' : (t.clamped ? 'first '+VALUES_MAX_ROWS+' rows' : t.xs.length+' rows');
+}
+function scheduleValues(){ clearTimeout(valuesTimer); valuesTimer=setTimeout(renderValues, 120); }
+function toggleValues(){
+  valuesOpen=!valuesOpen;
+  document.getElementById('valuesPanel').classList.toggle('open', valuesOpen);
+  var b=document.getElementById('valuesBtn'); b.classList.toggle('on', valuesOpen); b.setAttribute('aria-pressed', valuesOpen);
+  if(valuesOpen){ if(!valuesCustom) syncValuesRange(); renderValues(); }
+}
+function afterPlotValues(resetView){
+  if(!valuesOpen) return;
+  if(resetView && !valuesCustom) syncValuesRange();
+  scheduleValues();
+}
+['vFrom','vTo','vStep'].forEach(function(id){
+  document.getElementById(id).addEventListener('input', function(){ valuesCustom=true; scheduleValues(); });
+});
+function exportCSV(){
+  var list=valuesFns(), r=valuesInputs();
+  var t=valuesTable(list.map(function(c){ return c.f; }), r.from, r.to, r.step, VALUES_MAX_ROWS);
+  if(t.error || !list.length) return;
+  var csv=valuesCSV(list.map(function(c){ return c.name+'(x)'; }), t);
+  var blob=new Blob([csv], {type:'text/csv;charset=utf-8'});
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download='plots-lab-values.csv';
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 400);
+}
+
 /* ---------- live plotting (debounced) ---------- */
 var plotTimer=null, plotReset=false;
 function schedulePlot(resetView){
@@ -883,6 +1041,9 @@ function handleBtn(b){
     refreshRows(); plot(false);
   }
   else if(act==='paramplay') toggleAnim(b.getAttribute('data-param'));
+  else if(act==='values') toggleValues();
+  else if(act==='valuesview'){ syncValuesRange(); renderValues(); }
+  else if(act==='valuescsv') exportCSV();
   else if(act==='kptoggle') toggleKeypad();
   else if(act==='mode2d') setMode('2d');
   else if(act==='mode3d') setMode('3d');
@@ -1020,6 +1181,7 @@ function plot(resetView){
   if(mode==='2d'){
     if(resetView || !view2) fitView2();
     draw2D();
+    afterPlotValues(resetView);
   } else {
     if(compiled[0].ineq) buildIneqSurface(); else buildSurface();
   }
@@ -1943,6 +2105,17 @@ function view3d(v){
 window.addEventListener('resize', function(){
   if(mode==='2d') draw2D(); else draw3D();
 });
+
+/* ---------- help: the tutorial lives behind the glowing bulb ---------- */
+var helpBtn=document.getElementById('helpBtn'), helpOverlay=document.getElementById('helpOverlay');
+function setHelp(open){
+  helpOverlay.classList.toggle('open', open);
+  helpBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+helpBtn.addEventListener('click', function(){ setHelp(!helpOverlay.classList.contains('open')); });
+document.getElementById('helpClose').addEventListener('click', function(){ setHelp(false); });
+helpOverlay.addEventListener('click', function(e){ if(e.target===helpOverlay) setHelp(false); });
+document.addEventListener('keydown', function(e){ if(e.key==='Escape') setHelp(false); });
 
 /* ---------- boot ---------- */
 refreshRows();
