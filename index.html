@@ -1670,7 +1670,7 @@ function drawAxes3D(dark){
   axisArrow(project3(3.9,0,0), project3(3.3,0,0), cX);
   ctx3.strokeStyle=cY; ctx3.lineWidth=3;
   line3(0,-3.9,0, 0,3.9,0);
-  axisArrow(project3(0,3.9,0), project3(0,3.3,0), cY);
+  axisArrow(project3(0,-3.9,0), project3(0,-3.3,0), cY);
   ctx3.strokeStyle=cZ; ctx3.lineWidth=3;
   line3(0,0,-1.75, 0,0,2.1);
   axisArrow(project3(0,0,2.1), project3(0,0,1.5), cZ);
@@ -1679,7 +1679,7 @@ function drawAxes3D(dark){
   ctx3.beginPath(); ctx3.arc(o.x,o.y,3.5,0,Math.PI*2); ctx3.fill();
   ctx3.font='700 16px "JetBrains Mono", monospace';
   ctx3.lineWidth=4; ctx3.strokeStyle=dark?'rgba(16,27,49,.85)':'rgba(255,255,255,.85)';
-  var lx=project3(4.3,0,0), ly=project3(0,4.3,0), lz=project3(0,0,2.5);
+  var lx=project3(4.3,0,0), ly=project3(0,-4.3,0), lz=project3(0,0,2.5);
   ctx3.strokeText('x', lx.x-5, lx.y+6); ctx3.fillStyle=cX; ctx3.fillText('x', lx.x-5, lx.y+6);
   ctx3.strokeText('y', ly.x-5, ly.y+6); ctx3.fillStyle=cY; ctx3.fillText('y', ly.x-5, ly.y+6);
   ctx3.strokeText('z', lz.x-5, lz.y+6); ctx3.fillStyle=cZ; ctx3.fillText('z', lz.x-5, lz.y+6);

@@ -3,9 +3,12 @@
    and each visit quietly fetches a fresh copy for the next open. So a new release
    reaches users without anyone having to clear anything.
    Bump VERSION on every release: it also clears the old caches on activate. */
-const VERSION = "v9";
+const VERSION = "v10";
 const CACHE = "plots-lab-" + VERSION;
-const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
+const ASSETS = [
+  "./", "./index.html", "./manifest.webmanifest", "./icon.svg",
+  "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/maskable-512.png"
+];
 const FONT_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com"];
 
 self.addEventListener("install", (event) => {
