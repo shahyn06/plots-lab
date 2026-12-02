@@ -335,15 +335,21 @@ kbd{font-family:"JetBrains Mono",monospace;font-size:12px;border:1px solid var(-
       <div id="intResult" role="status"></div>
 
       <div id="intBounds" style="display:none">
+        <div id="ibCurveRow" style="display:none">
+          <label>Integrate which curve</label>
+          <select id="ibCurve"><option value="all">All curves</option></select>
+        </div>
         <label>Integral bounds — x</label>
         <div class="range-grid">
           <input id="ibX0" type="number" step="any" aria-label="integral x from">
           <input id="ibX1" type="number" step="any" aria-label="integral x to">
         </div>
+        <div id="ibYSection">
         <label>Integral bounds — y</label>
         <div class="range-grid">
           <input id="ibY0" type="number" step="any" aria-label="integral y from">
           <input id="ibY1" type="number" step="any" aria-label="integral y to">
+        </div>
         </div>
         <select id="ibKind" aria-label="integral type">
           <option value="vol">∬ Volume under the surface</option>
@@ -1145,6 +1151,22 @@ function renderExamples(){
 }
 
 /* ---------- mode ---------- */
+function syncIntPanel(){
+  var is3 = mode==='3d';
+  document.getElementById('intBounds').style.display='block';
+  document.getElementById('ibYSection').style.display = is3 ? 'block' : 'none';
+  document.getElementById('ibKind').style.display = is3 ? 'block' : 'none';
+  if(!is3) document.getElementById('ibFixedRow').style.display='none';
+  document.getElementById('ibCurveRow').style.display = is3 ? 'none' : 'block';
+  var xr=getRange('xmin','xmax', is3?-3:-6, is3?3:6);
+  if(document.getElementById('ibX0').value==='') document.getElementById('ibX0').value=xr[0];
+  if(document.getElementById('ibX1').value==='') document.getElementById('ibX1').value=xr[1];
+  if(is3){
+    var yr=getRange('ymin','ymax',-3,3);
+    if(document.getElementById('ibY0').value==='') document.getElementById('ibY0').value=yr[0];
+    if(document.getElementById('ibY1').value==='') document.getElementById('ibY1').value=yr[1];
+  }
+}
 function setMode(m){
   mode=m;
   document.body.classList.toggle('mode3d', m==='3d');
@@ -1166,14 +1188,14 @@ function setMode(m){
   // the integral button names what it computes: ∫ₐᵇ in 2D, ∬ (volume) in 3D
   var idb=document.getElementById('intDefBtn');
   idb.textContent = m==='3d' ? '∬' : '∫ₐᵇ';
-  idb.title = m==='3d' ? 'Double integral — the volume under the surface, over the integral bounds below' : 'Compute the definite integral over the current range';
-  document.getElementById('intBounds').style.display = m==='3d' ? 'block' : 'none';
+  idb.title = m==='3d' ? 'Double integral — the volume under the surface, over the integral bounds below' : 'Compute the definite integral over the integral bounds below';
+  document.getElementById('ibX0').value=document.getElementById('xmin').value;
+  document.getElementById('ibX1').value=document.getElementById('xmax').value;
   if(m==='3d'){
-    document.getElementById('ibX0').value=document.getElementById('xmin').value;
-    document.getElementById('ibX1').value=document.getElementById('xmax').value;
     document.getElementById('ibY0').value=document.getElementById('ymin').value;
     document.getElementById('ibY1').value=document.getElementById('ymax').value;
   }
+  syncIntPanel();
   firstInput().value = DEFAULTS[m];
   view2=null;
   refreshRows();
@@ -1192,6 +1214,7 @@ function getRange(idA,idB,defA,defB){
 /* ---------- main plot dispatcher ---------- */
 function plot(resetView){
   intRegion=null; intRegion3=null; stopIntAnim();
+  syncIntPanel();
   updatePreviews();
   var inputs=rowInputs();
   var used = mode==='3d' ? inputs.slice(0,1) : inputs;
@@ -1225,6 +1248,18 @@ function plot(resetView){
   if(!compiled.length){ showErr(perr('The box is empty — type a function or tap the calculator keys.', null), '', used[0]); return; }
   fns=compiled;
   fnAst=compiled[0].ast;
+  // keep the integral curve picker in sync with the plotted functions (2D)
+  var ibSel=document.getElementById('ibCurve');
+  if(ibSel && mode==='2d'){
+    var plain=fns.filter(function(c){ return !c.ineq && c.f; });
+    var sig=plain.map(function(c){ return c.name; }).join(',');
+    if(ibSel.getAttribute('data-sig')!==sig){
+      var curV=ibSel.value;
+      ibSel.innerHTML='<option value="all">All curves</option>'+plain.map(function(c, i){ return '<option value="'+i+'">'+c.name+'(x)</option>'; }).join('');
+      ibSel.value=(curV!=='all' && +curV<plain.length)?curV:'all';
+      ibSel.setAttribute('data-sig', sig);
+    }
+  }
   renderParamPanel(P.used);
   var titleParts=compiled.map(function(c){
     if(c.ineq) return prettyExpr(c.raw);
@@ -1418,16 +1453,21 @@ function definiteIntegral(){
   }
   var lines=[];
   if(mode==='2d'){
-    var xr=getRange('xmin','xmax',-6,6), anyFn=false, firstVal=null;
-    fns.forEach(function(c){
-      if(!c.f || c.ineq) return;
-      var val=snapZero(simpson(c.f, xr[0], xr[1], 2000));
-      if(!anyFn) firstVal=val;
+    // the 2D integral follows its own bounds inputs and the chosen curve
+    var xr=getRange('xmin','xmax',-6,6);
+    var bx2=getRange('ibX0','ibX1',xr[0],xr[1]);
+    var plainFns=fns.filter(function(c){ return c.f && !c.ineq; });
+    var curveSel=document.getElementById('ibCurve').value;
+    var targets=(curveSel!=='all' && plainFns[+curveSel]) ? [plainFns[+curveSel]] : plainFns;
+    var anyFn=false;
+    targets.forEach(function(c){
+      var val=snapZero(simpson(c.f, bx2[0], bx2[1], 2000));
+      if(!anyFn){ intRegion={a:bx2[0], b:bx2[1], val:val, ci:plainFns.indexOf(c)}; }
       anyFn=true;
-      lines.push('∫ from '+fmt(xr[0])+' to '+fmt(xr[1])+'  '+c.name+'(x) dx  ≈  '+fmt(val));
+      lines.push('∫ from '+fmt(bx2[0])+' to '+fmt(bx2[1])+'  '+c.name+'(x) dx  ≈  '+fmt(val));
     });
     if(!lines.length) lines.push('Nothing to integrate — inequalities shade a region instead. Put a plain function in a row to integrate it.');
-    if(anyFn){ intRegion={a:xr[0], b:xr[1], val:firstVal}; draw2D(); startIntAnim(); }
+    if(anyFn){ draw2D(); startIntAnim(); }
   } else if(fns[0].ineq){
     lines.push('In 3D, ∫ₐᵇ gives the volume under a surface — the current expression is an inequality (drawn as a flat region), so there is no volume to compute.');
   } else {
@@ -1698,8 +1738,9 @@ function draw2D(){
     ctx.restore();
   }
   // definite-integral region: a glowing, gently pulsing gold shade under the first curve, between the bounds
-  if(intRegion && lastSeries.length && lastSeries[0].f){
-    var valid=lastSeries[0].pts.filter(function(p){ return p.y!==null && p.x>=intRegion.a-1e-9 && p.x<=intRegion.b+1e-9; });
+  var sInt = (intRegion && lastSeries.length) ? (lastSeries[intRegion.ci||0] || lastSeries[0]) : null;
+  if(sInt && sInt.f){
+    var valid=sInt.pts.filter(function(p){ return p.y!==null && p.x>=intRegion.a-1e-9 && p.x<=intRegion.b+1e-9; });
     if(valid.length>1){
       var pulse=0.5+0.5*Math.sin(intPulse);
       ctx.save();
@@ -1718,7 +1759,7 @@ function draw2D(){
       ctx.setLineDash([]);
       if(intRegion.val!==null && intRegion.val!==undefined){
         var midX=(Math.max(intRegion.a, v.xmin)+Math.min(intRegion.b, v.xmax))/2, midY=null;
-        try{ midY=lastSeries[0].f(midX); }catch(e){ midY=null; }
+        try{ midY=sInt.f(midX); }catch(e){ midY=null; }
         if(typeof midY==='number' && isFinite(midY)){
           var ly=Y(Math.max(v.ymin, Math.min(v.ymax, midY/2)));
           ctx.font='700 13px "JetBrains Mono", monospace'; ctx.textAlign='center';

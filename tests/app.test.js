@@ -101,7 +101,24 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FAIL ') + m); if (!c) pro
   ok(w.intRegion && w.intRegion.a === -6 && w.intRegion.b === 6, 'pressing ∫ₐᵇ marks the integral region between the range bounds');
   ok(d.getElementById('intResult').textContent.indexOf('∫ from -6 to 6') > -1, 'the integral value is reported for the same bounds');
 
-  // derivative curves carry their own colours: yellow f′ and purple f″
+  // the 2D integral follows its own bounds inputs
+  d.getElementById('ibX0').value = '0'; d.getElementById('ibX1').value = '3';
+  d.querySelector('[data-action="intdef"]').click(); await sleep(100);
+  ok(w.intRegion && w.intRegion.a === 0 && w.intRegion.b === 3, 'the 2D integral uses the integral bounds, not the plot range');
+
+  // …and can integrate a single chosen curve
+  d.querySelector('[data-action="addfn"]').click(); await sleep(100);
+  const inp2 = d.querySelectorAll('.fn-input')[1];
+  inp2.value = 'x'; inp2.dispatchEvent(new w.Event('input', { bubbles: true })); await sleep(700);
+  const curveSel2 = d.getElementById('ibCurve');
+  ok(curveSel2 && curveSel2.options.length === 3, 'the curve picker lists All + both curves');
+  curveSel2.value = '1';
+  d.querySelector('[data-action="intdef"]').click(); await sleep(100);
+  ok(w.intRegion && w.intRegion.ci === 1, 'the glow follows the chosen curve only');
+  const itxt2 = d.getElementById('intResult').textContent;
+  ok(itxt2.indexOf('g(x)') > -1 && itxt2.indexOf('f(x) dx') === -1, 'only the chosen curve is integrated and reported');
+
+  // derivative curves carry their own colours: yellow f′ and green f″
   d.querySelector('[data-action="deriv"]').click(); await sleep(100);
   const dtxt = d.getElementById('intResult').textContent;
   ok(dtxt.indexOf('Yellow dashed') > -1 && dtxt.indexOf('Green dash-dot') > -1, 'derivative curves are labelled yellow (f′) and green (f″), not the function blue');
