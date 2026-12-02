@@ -1132,7 +1132,7 @@ document.getElementById('optEqual').addEventListener('change', function(){ draw2
 document.getElementById('optWire').addEventListener('change', function(){ draw3D(); });
 document.getElementById('optPlanes').addEventListener('change', function(){ draw3D(); });
 ['xmin','xmax','ymin','ymax'].forEach(function(id){
-  document.getElementById(id).addEventListener('input', function(){ schedulePlot(true); });
+  document.getElementById(id).addEventListener('input', function(){ rangeAuto3=false; schedulePlot(true); });
 });
 
 /* ---------- examples ---------- */
@@ -1169,6 +1169,7 @@ function syncIntPanel(){
 }
 function setMode(m){
   mode=m;
+  rangeAuto3=true; lastAutoExpr3='';
   document.body.classList.toggle('mode3d', m==='3d');
   document.getElementById('tab2d').classList.toggle('active', m==='2d');
   document.getElementById('tab3d').classList.toggle('active', m==='3d');
@@ -1273,7 +1274,8 @@ function plot(resetView){
     draw2D();
     afterPlotValues(resetView);
   } else {
-    if(compiled[0].ineq) buildIneqSurface(); else buildSurface();
+    if(compiled[0].ineq) buildIneqSurface();
+    else { if(rangeAuto3 && compiled[0].raw!==lastAutoExpr3) autoRange3D(); buildSurface(); }
   }
 }
 function sampleFn(f, x0, x1, N){
@@ -2032,10 +2034,83 @@ function applySurf(data){
   document.getElementById('stat3').textContent=isFinite(data.mx)?fmt(data.mx):'—';
   draw3D();
 }
+/* ---------- 3D auto-range ----------
+   The range follows the function instead of the other way round: a coarse
+   scan over a wide window finds where the surface actually lives, and the
+   range boxes get a padded, nicely-rounded box around it. A function that
+   is interesting everywhere keeps the classic ±3 window. Typing in any
+   range box hands control back to the user (rangeAuto3=false) until the
+   mode is switched or the expression changes hands it back. */
+var rangeAuto3=true, lastAutoExpr3='';
+function niceFloor(v){
+  if(v===0) return 0;
+  if(v<0) return -niceCeil(-v);
+  var p=Math.pow(10, Math.floor(Math.log10(v))), steps=[5,2.5,2,1];
+  for(var i=0;i<steps.length;i++){ var c=steps[i]*p; if(c<=v) return c; }
+  return p;
+}
+function niceCeil(v){
+  if(v===0) return 0;
+  if(v<0) return -niceFloor(-v);
+  var p=Math.pow(10, Math.floor(Math.log10(v))), steps=[1,2,2.5,5,10];
+  for(var i=0;i<steps.length;i++){ var c=steps[i]*p; if(c>=v) return c; }
+  return 10*p;
+}
+function autoRange3D(){
+  if(!fns.length || !fns[0].f) return;
+  lastAutoExpr3=fns[0].raw;
+  var f=fns[0].f, W=20, S=40, mn=Infinity, mx=-Infinity, grid=[];
+  for(var j=0;j<=S;j++){
+    grid.push([]);
+    for(var i=0;i<=S;i++){
+      var x=-W+2*W*i/S, y=-W+2*W*j/S, z;
+      try{ z=f(x,y); }catch(e){ z=NaN; }
+      if(typeof z!=='number'||!isFinite(z)) z=null;
+      else { if(z<mn)mn=z; if(z>mx)mx=z; }
+      grid[j].push(z);
+    }
+  }
+  function apply(x0,x1,y0,y1){
+    var px=getRange('xmin','xmax',-3,3), py=getRange('ymin','ymax',-3,3);
+    document.getElementById('xmin').value=x0;
+    document.getElementById('xmax').value=x1;
+    document.getElementById('ymin').value=y0;
+    document.getElementById('ymax').value=y1;
+    // integral bounds that still mirror the old plot range follow it
+    var ib=[['ibX0',px[0],x0],['ibX1',px[1],x1],['ibY0',py[0],y0],['ibY1',py[1],y1]];
+    ib.forEach(function(t){
+      var el=document.getElementById(t[0]);
+      if(el && parseFloat(el.value)===t[1]) el.value=t[2];
+    });
+  }
+  if(!isFinite(mn) || mx-mn<1e-9){ apply(-3,3,-3,3); return; }
+  var thr=mn+0.04*(mx-mn);
+  var ax0=Infinity, ax1=-Infinity, ay0=Infinity, ay1=-Infinity, any=false;
+  for(var j2=0;j2<=S;j2++){
+    for(var i2=0;i2<=S;i2++){
+      var zz=grid[j2][i2];
+      if(zz===null || zz<=thr) continue;
+      var xx=-W+2*W*i2/S, yy=-W+2*W*j2/S;
+      if(xx<ax0)ax0=xx; if(xx>ax1)ax1=xx;
+      if(yy<ay0)ay0=yy; if(yy>ay1)ay1=yy;
+      any=true;
+    }
+  }
+  if(!any){ apply(-3,3,-3,3); return; }
+  function axisRange(a0,a1){
+    if(a1-a0 >= 0.85*2*W) return [-3,3];
+    var pad=Math.max(0.1*(a1-a0), 0.4);
+    var lo=a0-pad, hi=a1+pad;
+    if(hi-lo<4){ var c=(lo+hi)/2; lo=c-2; hi=c+2; }
+    return [niceFloor(lo), niceCeil(hi)];
+  }
+  var xrA=axisRange(ax0,ax1), yrA=axisRange(ay0,ay1);
+  apply(xrA[0], xrA[1], yrA[0], yrA[1]);
+}
 function buildSurface(){
   if(mode!=='3d' || !fns.length) return;
   var xr=getRange('xmin','xmax',-3,3), yr=getRange('ymin','ymax',-3,3);
-  var N = coarsePointer ? 30 : 44;
+  var N = coarsePointer ? 72 : 96;
   var w=getSurfWorker();
   if(w){
     var id=++surfReq;
@@ -2068,7 +2143,7 @@ function buildIneqSurface(){
   if(mode!=='3d' || !fns.length || !fns[0].ineq) return;
   var e=fns[0];
   var xr=getRange('xmin','xmax',-3,3), yr=getRange('ymin','ymax',-3,3);
-  var N=coarsePointer?40:60, vals=[], count=0;
+  var N=coarsePointer?72:96, vals=[], count=0;
   for(var j=0;j<=N;j++){
     var row=[];
     for(var i=0;i<=N;i++){
@@ -2173,17 +2248,21 @@ function draw3D(){
   var hv0 = intRegion3 ? Math.max(-1.75, Math.min(1.75, hv(0))) : null;
   var wire=document.getElementById('optWire').checked;
   var faces=[];
-  for(var j=0;j<N;j++){
-    for(var i=0;i<N;i++){
-      var v00=vals[j][i], v10=vals[j][i+1], v01=vals[j+1][i], v11=vals[j+1][i+1];
+  // while the user is dragging (or the surface is auto-spinning) draw every
+  // second cell — the full smooth mesh comes back the moment it settles
+  var spinEl=document.getElementById('optSpin');
+  var st3=(((typeof ptrs!=='undefined') && Object.keys(ptrs).length) || (spinEl && spinEl.checked)) && N%2===0 ? 2 : 1;
+  for(var j=0;j<N;j+=st3){
+    for(var i=0;i<N;i+=st3){
+      var v00=vals[j][i], v10=vals[j][i+st3], v01=vals[j+st3][i], v11=vals[j+st3][i+st3];
       if(v00===null||v10===null||v01===null||v11===null) continue;
-      var x0=-3.6+7.2*i/N, x1=-3.6+7.2*(i+1)/N, y0=-3.6+7.2*j/N, y1=-3.6+7.2*(j+1)/N;
+      var x0=-3.6+7.2*i/N, x1=-3.6+7.2*(i+st3)/N, y0=-3.6+7.2*j/N, y1=-3.6+7.2*(j+st3)/N;
       var p00=project3(x0,y0,hv(v00)), p10=project3(x1,y0,hv(v10)), p01=project3(x0,y1,hv(v01)), p11=project3(x1,y1,hv(v11));
       faces.push({
         pts:[p00,p10,p11,p01],
         d:(p00.d+p10.d+p01.d+p11.d)/4,
         t:(((v00-mn)/span)+((v10-mn)/span)+((v01-mn)/span)+((v11-mn)/span))/4,
-        frx:(i+0.5)/N, fry:(j+0.5)/N
+        frx:(i+st3/2)/N, fry:(j+st3/2)/N
       });
     }
   }
@@ -2338,7 +2417,7 @@ cvs3.addEventListener('pointermove', function(e){
   }
   requestDraw3D();
 });
-function endPtr(e){ delete ptrs[e.pointerId]; pinchD=0; }
+function endPtr(e){ delete ptrs[e.pointerId]; pinchD=0; if(!Object.keys(ptrs).length) requestDraw3D(); }
 cvs3.addEventListener('pointerup', endPtr);
 cvs3.addEventListener('pointercancel', endPtr);
 cvs3.addEventListener('wheel', function(e){
@@ -2347,11 +2426,13 @@ cvs3.addEventListener('wheel', function(e){
   requestDraw3D();
 }, {passive:false});
 cvs3.addEventListener('dblclick', function(){ resetCam(); });
+var spinWas=false;
 function spinLoop(){
   requestAnimationFrame(spinLoop);
   if(mode==='3d'){
     var sp=document.getElementById('optSpin');
-    if(sp && sp.checked){ cam.az+=0.007; draw3D(); }
+    if(sp && sp.checked){ spinWas=true; cam.az+=0.007; draw3D(); }
+    else if(spinWas){ spinWas=false; draw3D(); } // one full-quality frame when the spin stops
   }
 }
 spinLoop();

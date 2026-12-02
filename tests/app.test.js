@@ -152,6 +152,19 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FAIL ') + m); if (!c) pro
   ok(w.intRegion3 && w.intRegion3.kind === 'sliceX' && w.intRegion3.c === 0, 'the single-integral slice is marked at y = 0');
   ok(d.getElementById('intResult').textContent.indexOf('single integral') > -1, 'the slice result is reported as a single integral');
 
+  // 3D auto-range: an off-centre bell gets a range fitted around it, not ±3
+  inp.value = '0.013*exp(-((x-14)^2+(y-13)^2)/25)'; inp.dispatchEvent(new w.Event('input', { bubbles: true })); await sleep(900);
+  const ax0 = parseFloat(d.getElementById('xmin').value), ax1 = parseFloat(d.getElementById('xmax').value);
+  const ay0 = parseFloat(d.getElementById('ymin').value), ay1 = parseFloat(d.getElementById('ymax').value);
+  ok(ax0 < 14 && ax1 > 14 && ay0 < 13 && ay1 > 13, 'auto-range frames the off-centre bell (got x [' + ax0 + ', ' + ax1 + '], y [' + ay0 + ', ' + ay1 + '])');
+  ok(w.surf && w.surf.N === 96, 'the 3D surface is sampled on the finer 96-grid for smoothness');
+
+  // …but a range the user types is respected, not overridden
+  const xminEl = d.getElementById('xmin');
+  xminEl.value = '-1'; xminEl.dispatchEvent(new w.Event('input', { bubbles: true })); await sleep(700);
+  inp.value = '0.013*exp(-((x-14)^2+(y-13)^2)/25)'; inp.dispatchEvent(new w.Event('input', { bubbles: true })); await sleep(900);
+  ok(parseFloat(d.getElementById('xmin').value) === -1, 'a user-typed range is kept even when the expression is re-entered');
+
   // keypad keys
   ok(d.querySelectorAll('#kp-adv [data-ins="a"], #kp-adv [data-ins="b"], #kp-adv [data-ins="c"], #kp-adv [data-ins="d"]').length === 4, 'keypad has a b c d keys');
 
