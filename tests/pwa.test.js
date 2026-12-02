@@ -51,4 +51,17 @@ test('every file in the page head icons and manifest is pre-cached by the servic
 });
 test('no empty data: favicon overriding the SVG icon', () => assert.ok(!/rel="icon" href="data:,"/.test(html)));
 test('service worker has a version string', () => assert.ok(/const VERSION = "v\d+"/.test(sw)));
+test('fonts are self-hosted: no Google Fonts requests anywhere', () => {
+  assert.ok(!/fonts\.googleapis\.com|fonts\.gstatic\.com/.test(html), 'index.html still loads Google Fonts');
+  assert.ok(!/fonts\.googleapis\.com|fonts\.gstatic\.com/.test(sw), 'sw.js still special-cases Google Fonts');
+});
+test('every @font-face file exists locally and is pre-cached by the service worker', () => {
+  const srcs = [...html.matchAll(/@font-face\s*{[^}]*?src:\s*url\((\.\/[^)]+\.woff2)\)/g)].map(m => norm(m[1]));
+  assert.ok(srcs.length >= 3, 'expected at least 3 local @font-face files, found ' + srcs.length);
+  const listed = (/const ASSETS = \[([\s\S]*?)\];/.exec(sw)[1].match(/"([^"]+)"/g) || []).map(x => norm(x.slice(1, -1)));
+  srcs.forEach(s => {
+    assert.ok(fs.existsSync(path.join(root, s)), s + ' is missing');
+    assert.ok(listed.includes(s), s + ' not in ASSETS (it would not be cached for offline)');
+  });
+});
 console.log('\n' + passed + ' passed, ' + failed + ' failed'); process.exit(failed ? 1 : 0);

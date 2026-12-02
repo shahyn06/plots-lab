@@ -3,13 +3,13 @@
    and each visit quietly fetches a fresh copy for the next open. So a new release
    reaches users without anyone having to clear anything.
    Bump VERSION on every release: it also clears the old caches on activate. */
-const VERSION = "v10";
+const VERSION = "v11";
 const CACHE = "plots-lab-" + VERSION;
 const ASSETS = [
   "./", "./index.html", "./manifest.webmanifest", "./icon.svg",
-  "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/maskable-512.png"
+  "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/maskable-512.png",
+  "./fonts/caveat.woff2", "./fonts/inter.woff2", "./fonts/jetbrains-mono.woff2"
 ];
-const FONT_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -29,7 +29,7 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin && FONT_HOSTS.indexOf(url.hostname) < 0) return;
+  if (url.origin !== self.location.origin) return;
 
   const isNav = req.mode === "navigate";
   // Share links look like index.html?f=sin(x): store and match them under the plain
