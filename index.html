@@ -1977,7 +1977,7 @@ function project3(x,y,z){
   var sy=z*ce - yr*se;
   var depth=z*se + yr*ce;
   var persp=16/(16+depth);
-  var s=Math.min(P3W,P3H)/8.6*cam.scale*persp;
+  var s=Math.min(P3W,P3H)/10.4*cam.scale*persp;
   return {x:P3W/2 + xr*s, y:P3H/2 - sy*s, d:depth};
 }
 function line3(x1,y1,z1,x2,y2,z2){
@@ -2103,20 +2103,20 @@ function drawAxes3D(dark){
   var cX=dark?'#ff8a7a':'#e2483a', cY=dark?'#5fd68a':'#1e9e4f', cZ=dark?'#7aa8ff':'#2f6bff';
   ctx3.lineCap='round';
   ctx3.strokeStyle=cX; ctx3.lineWidth=3;
-  line3(-3.9,0,0, 3.9,0,0);
-  axisArrow(project3(3.9,0,0), project3(3.3,0,0), cX);
+  line3(-5.6,0,0, 5.6,0,0);
+  axisArrow(project3(5.6,0,0), project3(5.0,0,0), cX);
   ctx3.strokeStyle=cY; ctx3.lineWidth=3;
-  line3(0,-3.9,0, 0,3.9,0);
-  axisArrow(project3(0,-3.9,0), project3(0,-3.3,0), cY);
+  line3(0,-5.6,0, 0,5.6,0);
+  axisArrow(project3(0,-5.6,0), project3(0,-5.0,0), cY);
   ctx3.strokeStyle=cZ; ctx3.lineWidth=3;
-  line3(0,0,-1.75, 0,0,2.1);
-  axisArrow(project3(0,0,2.1), project3(0,0,1.5), cZ);
+  line3(0,0,-2.4, 0,0,3.1);
+  axisArrow(project3(0,0,3.1), project3(0,0,2.5), cZ);
   var o=project3(0,0,0);
   ctx3.fillStyle=dark?'#eaf2ff':'#1c2f5e';
   ctx3.beginPath(); ctx3.arc(o.x,o.y,3.5,0,Math.PI*2); ctx3.fill();
   ctx3.font='700 16px "JetBrains Mono", monospace';
   ctx3.lineWidth=4; ctx3.strokeStyle=dark?'rgba(16,27,49,.85)':'rgba(255,255,255,.85)';
-  var lx=project3(4.3,0,0), ly=project3(0,-4.3,0), lz=project3(0,0,2.5);
+  var lx=project3(6.1,0,0), ly=project3(0,-6.1,0), lz=project3(0,0,3.55);
   ctx3.strokeText('x', lx.x-5, lx.y+6); ctx3.fillStyle=cX; ctx3.fillText('x', lx.x-5, lx.y+6);
   ctx3.strokeText('y', ly.x-5, ly.y+6); ctx3.fillStyle=cY; ctx3.fillText('y', ly.x-5, ly.y+6);
   ctx3.strokeText('z', lz.x-5, lz.y+6); ctx3.fillStyle=cZ; ctx3.fillText('z', lz.x-5, lz.y+6);
@@ -2133,17 +2133,18 @@ function planeQuad(corners, fill, grid){
   ctx3.save();
   ctx3.clip();
   ctx3.strokeStyle=grid; ctx3.lineWidth=1;
-  for(var g=-3.6; g<=3.61; g+=0.9){
-    // grid lines in both directions of the plane, in plane coords
-    line3(corners[0][0]+(corners[1][0]-corners[0][0])*(g+3.6)/7.2, corners[0][1]+(corners[1][1]-corners[0][1])*(g+3.6)/7.2, corners[0][2]+(corners[1][2]-corners[0][2])*(g+3.6)/7.2,
-          corners[3][0]+(corners[2][0]-corners[3][0])*(g+3.6)/7.2, corners[3][1]+(corners[2][1]-corners[3][1])*(g+3.6)/7.2, corners[3][2]+(corners[2][2]-corners[3][2])*(g+3.6)/7.2);
-    line3(corners[0][0]+(corners[3][0]-corners[0][0])*(g+3.6)/7.2, corners[0][1]+(corners[3][1]-corners[0][1])*(g+3.6)/7.2, corners[0][2]+(corners[3][2]-corners[0][2])*(g+3.6)/7.2,
-          corners[1][0]+(corners[2][0]-corners[1][0])*(g+3.6)/7.2, corners[1][1]+(corners[2][1]-corners[1][1])*(g+3.6)/7.2, corners[1][2]+(corners[2][2]-corners[1][2])*(g+3.6)/7.2);
+  for(var k=0; k<=14; k++){
+    // grid lines in both directions of the plane, as fractions across it
+    var f=k/14;
+    line3(corners[0][0]+(corners[1][0]-corners[0][0])*f, corners[0][1]+(corners[1][1]-corners[0][1])*f, corners[0][2]+(corners[1][2]-corners[0][2])*f,
+          corners[3][0]+(corners[2][0]-corners[3][0])*f, corners[3][1]+(corners[2][1]-corners[3][1])*f, corners[3][2]+(corners[2][2]-corners[3][2])*f);
+    line3(corners[0][0]+(corners[3][0]-corners[0][0])*f, corners[0][1]+(corners[3][1]-corners[0][1])*f, corners[0][2]+(corners[3][2]-corners[0][2])*f,
+          corners[1][0]+(corners[2][0]-corners[1][0])*f, corners[1][1]+(corners[2][1]-corners[1][1])*f, corners[1][2]+(corners[2][2]-corners[1][2])*f);
   }
   ctx3.restore();
 }
 function drawPlanes3D(dark){
-  var A=3.6, Z0=-1.75, Z1=2.1;
+  var A=5.6, Z0=-2.4, Z1=3.1;
   var fill = dark?'rgba(122,168,255,0.10)':'rgba(47,107,255,0.08)';
   var grid = dark?'rgba(122,168,255,0.35)':'rgba(47,107,255,0.28)';
   // xy plane (z = 0, through the origin)
@@ -2164,9 +2165,9 @@ function draw3D(){
   function hv(z){ return z===null?null:(z-mid)/span*3.1; }
   ctx3.lineWidth=1;
   ctx3.strokeStyle=dark?'#33302a':'#dcebfc';
-  for(var g=-3.6; g<=3.61; g+=0.9){
-    line3(g,-3.6,-1.75, g,3.6,-1.75);
-    line3(-3.6,g,-1.75, 3.6,g,-1.75);
+  for(var g=-5.6; g<=5.61; g+=0.8){
+    line3(g,-5.6,-1.75, g,5.6,-1.75);
+    line3(-5.6,g,-1.75, 5.6,g,-1.75);
   }
   if(document.getElementById('optPlanes').checked) drawPlanes3D(dark);
   var hv0 = intRegion3 ? Math.max(-1.75, Math.min(1.75, hv(0))) : null;
