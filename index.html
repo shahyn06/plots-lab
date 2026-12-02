@@ -120,6 +120,10 @@ body.mode3d .fn-extra, body.mode3d #addFnBtn{display:none}
 .kbtn.on{background:var(--blue);color:#fff;border-color:var(--ink)}
 body.mode3d .only2d{display:none}
 #intResult{display:none;margin-top:12px;border:2px solid var(--line2);background:var(--panel);color:var(--ink);padding:10px 12px;font-size:13.5px;line-height:1.6;border-radius:10px;font-family:"JetBrains Mono",monospace;white-space:pre-wrap;word-break:break-word}
+#intBounds{margin-top:14px}
+#intBounds select{width:100%;padding:8px;border:2px solid var(--line2);border-radius:9px;background:var(--paper);color:var(--ink);font:inherit;font-size:13px;margin:8px 0}
+#ibFixedRow{align-items:center}
+#ibFixedRow span{font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--muted)}
 #intResult.show{display:block}
 /* sliders for constants */
 #paramPanel{display:none;margin-top:12px;border:2px dashed var(--line2);background:var(--paper2);border-radius:12px;padding:10px 12px}
@@ -318,7 +322,7 @@ kbd{font-family:"JetBrains Mono",monospace;font-size:12px;border:1px solid var(-
               <button type="button" class="kbtn var" data-ins="c" title="Constant c — gets a slider">c</button>
               <button type="button" class="kbtn var" data-ins="d" title="Constant d — gets a slider">d</button>
               <button type="button" class="kbtn fn only2d" id="intCurveBtn" data-action="intcurve" title="Draw the antiderivative curve F(x) = ∫ f(t) dt">∫ dx</button>
-              <button type="button" class="kbtn fn" data-action="intdef" title="Compute the definite integral over the current range">∫ₐᵇ</button>
+              <button type="button" class="kbtn fn" id="intDefBtn" data-action="intdef" title="Compute the definite integral over the current range">∫ₐᵇ</button>
               <button type="button" class="kbtn fn only2d" id="derivBtn" data-action="deriv" title="Draw the first and second derivatives of the first function">f′ f″</button>
             </div>
             <p class="kp-note">Inverse trig and hyperbolic functions live here. <b>a b c d</b> are constants: use them in a formula like <b>a*sin(b*x)</b> and a slider appears for each. <b>∫ dx</b> draws the antiderivative curve of the first function; <b>∫ₐᵇ</b> computes the definite integral over the range below (in 3D, the volume under the surface). <b>f′ f″</b> draws the first derivative (dashed) and second derivative (dash-dot) of the first function on the same plot.</p>
@@ -329,6 +333,28 @@ kbd{font-family:"JetBrains Mono",monospace;font-size:12px;border:1px solid var(-
       <!-- integral result sits directly under the keypad, where the ∫ keys are,
            so its answer is on screen the moment a key is tapped -->
       <div id="intResult" role="status"></div>
+
+      <div id="intBounds" style="display:none">
+        <label>Integral bounds — x</label>
+        <div class="range-grid">
+          <input id="ibX0" type="number" step="any" aria-label="integral x from">
+          <input id="ibX1" type="number" step="any" aria-label="integral x to">
+        </div>
+        <label>Integral bounds — y</label>
+        <div class="range-grid">
+          <input id="ibY0" type="number" step="any" aria-label="integral y from">
+          <input id="ibY1" type="number" step="any" aria-label="integral y to">
+        </div>
+        <select id="ibKind" aria-label="integral type">
+          <option value="vol">∬ Volume under the surface</option>
+          <option value="sliceX">∫ Single integral — slice over x (fixed y)</option>
+          <option value="sliceY">∫ Single integral — slice over y (fixed x)</option>
+        </select>
+        <div class="range-grid" id="ibFixedRow" style="display:none">
+          <span id="ibFixedLabel">y =</span>
+          <input id="ibFixed" type="number" step="any" value="0" aria-label="fixed coordinate for the slice">
+        </div>
+      </div>
 
       <label>Range — x</label>
       <div class="range-grid">
@@ -1137,6 +1163,17 @@ function setMode(m){
   document.getElementById('intResult').className='';
   if(m==='3d'){ document.getElementById('xmin').value=-3; document.getElementById('xmax').value=3; }
   else { document.getElementById('xmin').value=-6; document.getElementById('xmax').value=6; }
+  // the integral button names what it computes: ∫ₐᵇ in 2D, ∬ (volume) in 3D
+  var idb=document.getElementById('intDefBtn');
+  idb.textContent = m==='3d' ? '∬' : '∫ₐᵇ';
+  idb.title = m==='3d' ? 'Double integral — the volume under the surface, over the integral bounds below' : 'Compute the definite integral over the current range';
+  document.getElementById('intBounds').style.display = m==='3d' ? 'block' : 'none';
+  if(m==='3d'){
+    document.getElementById('ibX0').value=document.getElementById('xmin').value;
+    document.getElementById('ibX1').value=document.getElementById('xmax').value;
+    document.getElementById('ibY0').value=document.getElementById('ymin').value;
+    document.getElementById('ibY1').value=document.getElementById('ymax').value;
+  }
   firstInput().value = DEFAULTS[m];
   view2=null;
   refreshRows();
@@ -1394,25 +1431,42 @@ function definiteIntegral(){
   } else if(fns[0].ineq){
     lines.push('In 3D, ∫ₐᵇ gives the volume under a surface — the current expression is an inequality (drawn as a flat region), so there is no volume to compute.');
   } else {
+    // 3D: the integral follows the INTEGRAL BOUNDS the user set, not the plot range
     var xr2=getRange('xmin','xmax',-3,3), yr2=getRange('ymin','ymax',-3,3);
-    var f=fns[0].f, N=90, hx=(xr2[1]-xr2[0])/N, hy=(yr2[1]-yr2[0])/N, sum=0;
-    function wgt(i){ return (i===0||i===N)?1:(i%2?4:2); }
-    for(var j=0;j<=N;j++){
-      for(var i=0;i<=N;i++){
-        var z; try{ z=f(xr2[0]+hx*i, yr2[0]+hy*j); }catch(e){ z=NaN; }
-        if(typeof z!=='number'||!isFinite(z)) z=0;
-        sum+=wgt(i)*wgt(j)*z;
+    var bx=getRange('ibX0','ibX1',xr2[0],xr2[1]), by=getRange('ibY0','ibY1',yr2[0],yr2[1]);
+    var f3=fns[0].f, kind=document.getElementById('ibKind').value;
+    if(kind==='sliceX' || kind==='sliceY'){
+      var cFix=parseFloat(document.getElementById('ibFixed').value); if(!isFinite(cFix)) cFix=0;
+      if(kind==='sliceX'){
+        var valS=snapZero(simpson(function(x){ return f3(x, cFix); }, bx[0], bx[1], 600));
+        lines.push('∫ f(x, '+fmt(cFix)+') dx from '+fmt(bx[0])+' to '+fmt(bx[1])+'  ≈  '+fmt(valS)+'   (single integral — area under the slice at y = '+fmt(cFix)+')');
+        intRegion3={kind:'sliceX', c:cFix, x0:bx[0], x1:bx[1], y0:by[0], y1:by[1], val:valS};
+      } else {
+        var valS2=snapZero(simpson(function(y){ return f3(cFix, y); }, by[0], by[1], 600));
+        lines.push('∫ f('+fmt(cFix)+', y) dy from '+fmt(by[0])+' to '+fmt(by[1])+'  ≈  '+fmt(valS2)+'   (single integral — area under the slice at x = '+fmt(cFix)+')');
+        intRegion3={kind:'sliceY', c:cFix, x0:bx[0], x1:bx[1], y0:by[0], y1:by[1], val:valS2};
       }
+    } else {
+      var N=90, hx=(bx[1]-bx[0])/N, hy=(by[1]-by[0])/N, sum=0;
+      function wgt(i){ return (i===0||i===N)?1:(i%2?4:2); }
+      for(var j=0;j<=N;j++){
+        for(var i=0;i<=N;i++){
+          var z; try{ z=f3(bx[0]+hx*i, by[0]+hy*j); }catch(e){ z=NaN; }
+          if(typeof z!=='number'||!isFinite(z)) z=0;
+          sum+=wgt(i)*wgt(j)*z;
+        }
+      }
+      var vol=snapZero(sum*hx*hy/9);
+      lines.push('∬ f(x, y) dA over x∈['+fmt(bx[0])+', '+fmt(bx[1])+'], y∈['+fmt(by[0])+', '+fmt(by[1])+']  ≈  '+fmt(vol)+'   (volume under the surface)');
+      intRegion3={kind:'vol', x0:bx[0], x1:bx[1], y0:by[0], y1:by[1], val:vol};
     }
-    var vol=snapZero(sum*hx*hy/9);
-    lines.push('∬ f(x, y) dA over x∈['+fmt(xr2[0])+', '+fmt(xr2[1])+'], y∈['+fmt(yr2[0])+', '+fmt(yr2[1])+']  ≈  '+fmt(vol)+'   (volume under the surface)');
-    intRegion3={x0:xr2[0], x1:xr2[1], y0:yr2[0], y1:yr2[1], val:vol}; draw3D(); startIntAnim();
+    draw3D(); startIntAnim();
   }
   showIntBox(lines.join('\n'));
   // on the stacked phone layout the plot sits far above the keypad:
   // take the user to the glowing region so they see it appear
-  if(intRegion && window.innerWidth<=900){
-    var wrap2=document.getElementById('canvas2dWrap');
+  if((intRegion || intRegion3) && window.innerWidth<=900){
+    var wrap2=document.getElementById(mode==='3d' ? 'canvas3dWrap' : 'canvas2dWrap');
     if(wrap2 && wrap2.scrollIntoView){ try{ wrap2.scrollIntoView({block:'center', behavior:'smooth'}); }catch(e){} }
   }
 }
@@ -2074,16 +2128,7 @@ function draw3D(){
     line3(-3.6,g,-1.75, 3.6,g,-1.75);
   }
   if(document.getElementById('optPlanes').checked) drawPlanes3D(dark);
-  // the lit volume's floor: the z = 0 rectangle under the surface (drawn before the faces)
-  var hv0=null;
-  if(intRegion3){
-    hv0=Math.max(-1.75, Math.min(1.75, hv(0)));
-    var fp=[project3(-3.6,-3.6,hv0), project3(3.6,-3.6,hv0), project3(3.6,3.6,hv0), project3(-3.6,3.6,hv0)];
-    ctx3.beginPath();
-    ctx3.moveTo(fp[0].x, fp[0].y); ctx3.lineTo(fp[1].x, fp[1].y); ctx3.lineTo(fp[2].x, fp[2].y); ctx3.lineTo(fp[3].x, fp[3].y);
-    ctx3.closePath();
-    ctx3.fillStyle='rgba(255,176,0,0.20)'; ctx3.fill();
-  }
+  var hv0 = intRegion3 ? Math.max(-1.75, Math.min(1.75, hv(0))) : null;
   var wire=document.getElementById('optWire').checked;
   var faces=[];
   for(var j=0;j<N;j++){
@@ -2095,7 +2140,8 @@ function draw3D(){
       faces.push({
         pts:[p00,p10,p11,p01],
         d:(p00.d+p10.d+p01.d+p11.d)/4,
-        t:(((v00-mn)/span)+((v10-mn)/span)+((v01-mn)/span)+((v11-mn)/span))/4
+        t:(((v00-mn)/span)+((v10-mn)/span)+((v01-mn)/span)+((v11-mn)/span))/4,
+        frx:(i+0.5)/N, fry:(j+0.5)/N
       });
     }
   }
@@ -2118,48 +2164,103 @@ function draw3D(){
       ctx3.fill();
     }
   }
-  // lit volume: the surface glows gold, its rim glows, and lines drop from the corners to z = 0
+  // lit integral: only the part inside the integral bounds glows gold
   if(intRegion3 && hv0!==null){
     var pulse3=0.5+0.5*Math.sin(intPulse);
-    ctx3.fillStyle='rgba(255,176,0,'+(0.20+0.12*pulse3).toFixed(3)+')';
-    for(var k2=0;k2<faces.length;k2++){
-      var pts2=faces[k2].pts;
+    var xrC=getRange('xmin','xmax',-3,3), yrC=getRange('ymin','ymax',-3,3);
+    function fracX(x){ return Math.max(0, Math.min(1, (x-xrC[0])/(xrC[1]-xrC[0]))); }
+    function fracY(y){ return Math.max(0, Math.min(1, (y-yrC[0])/(yrC[1]-yrC[0]))); }
+    function dispF(fr){ return -3.6+7.2*fr; }
+    if(intRegion3.kind==='vol'){
+      var fx0=fracX(intRegion3.x0), fx1=fracX(intRegion3.x1), fy0=fracY(intRegion3.y0), fy1=fracY(intRegion3.y1);
+      // gold wash on the faces whose centre lies inside the bounds
+      ctx3.fillStyle='rgba(255,176,0,'+(0.20+0.12*pulse3).toFixed(3)+')';
+      for(var k2=0;k2<faces.length;k2++){
+        var fc=faces[k2];
+        if(fc.frx<fx0||fc.frx>fx1||fc.fry<fy0||fc.fry>fy1) continue;
+        var pts2=fc.pts;
+        ctx3.beginPath();
+        ctx3.moveTo(pts2[0].x,pts2[0].y); ctx3.lineTo(pts2[1].x,pts2[1].y); ctx3.lineTo(pts2[2].x,pts2[2].y); ctx3.lineTo(pts2[3].x,pts2[3].y);
+        ctx3.closePath(); ctx3.fill();
+      }
+      // floor rectangle on z = 0 under exactly those bounds
+      var fp=[project3(dispF(fx0),dispF(fy0),hv0), project3(dispF(fx1),dispF(fy0),hv0), project3(dispF(fx1),dispF(fy1),hv0), project3(dispF(fx0),dispF(fy1),hv0)];
       ctx3.beginPath();
-      ctx3.moveTo(pts2[0].x,pts2[0].y);
-      ctx3.lineTo(pts2[1].x,pts2[1].y);
-      ctx3.lineTo(pts2[2].x,pts2[2].y);
-      ctx3.lineTo(pts2[3].x,pts2[3].y);
+      ctx3.moveTo(fp[0].x,fp[0].y); ctx3.lineTo(fp[1].x,fp[1].y); ctx3.lineTo(fp[2].x,fp[2].y); ctx3.lineTo(fp[3].x,fp[3].y);
       ctx3.closePath();
-      ctx3.fill();
-    }
-    ctx3.save();
-    ctx3.shadowColor='rgba(255,176,0,0.95)'; ctx3.shadowBlur=8+10*pulse3;
-    ctx3.strokeStyle='#e8a812'; ctx3.lineWidth=2.5; ctx3.lineJoin='round';
-    function rim(points){
-      ctx3.beginPath();
-      var started=false;
-      points.forEach(function(p){
-        if(!p){ started=false; return; }
-        if(!started){ ctx3.moveTo(p.x, p.y); started=true; } else ctx3.lineTo(p.x, p.y);
+      ctx3.fillStyle='rgba(255,176,0,0.22)'; ctx3.fill();
+      // curtains + glowing rim along the rectangle's four sides on the surface
+      var cL=Math.round(fx0*N), cR=Math.round(fx1*N), rB=Math.round(fy0*N), rT=Math.round(fy1*N);
+      function sideRow(row, c0, c1){
+        var arr=[];
+        for(var i=c0;i<=c1;i++){ var zz=vals[row][i]; arr.push(zz===null?null:{p:project3(dispF(i/N),dispF(row/N),hv(zz)), dx:dispF(i/N), dy:dispF(row/N)}); }
+        return arr;
+      }
+      function sideCol(col, r0, r1){
+        var arr=[];
+        for(var j=r0;j<=r1;j++){ var zz=vals[j][col]; arr.push(zz===null?null:{p:project3(dispF(col/N),dispF(j/N),hv(zz)), dx:dispF(col/N), dy:dispF(j/N)}); }
+        return arr;
+      }
+      var sB=sideRow(rB,cL,cR), sT=sideRow(rT,cL,cR), sL=sideCol(cL,rB,rT), sR=sideCol(cR,rB,rT);
+      ctx3.fillStyle='rgba(255,176,0,0.16)';
+      [sB,sT,sL,sR].forEach(function(side){
+        for(var s=0;s+1<side.length;s++){
+          var A=side[s], B=side[s+1];
+          if(!A||!B) continue;
+          var bB=project3(B.dx,B.dy,hv0), bA=project3(A.dx,A.dy,hv0);
+          ctx3.beginPath();
+          ctx3.moveTo(A.p.x,A.p.y); ctx3.lineTo(B.p.x,B.p.y); ctx3.lineTo(bB.x,bB.y); ctx3.lineTo(bA.x,bA.y);
+          ctx3.closePath(); ctx3.fill();
+        }
       });
-      ctx3.stroke();
+      ctx3.save();
+      ctx3.shadowColor='rgba(255,176,0,0.95)'; ctx3.shadowBlur=8+10*pulse3;
+      ctx3.strokeStyle='#e8a812'; ctx3.lineWidth=2.5; ctx3.lineJoin='round';
+      [sB,sT,sL,sR].forEach(function(side){
+        ctx3.beginPath(); var st=false;
+        side.forEach(function(o){ if(!o){ st=false; return; } if(!st){ ctx3.moveTo(o.p.x,o.p.y); st=true; } else ctx3.lineTo(o.p.x,o.p.y); });
+        ctx3.stroke();
+      });
+      ctx3.lineWidth=2;
+      [sB[0], sB[sB.length-1], sT[0], sT[sT.length-1]].forEach(function(o){
+        if(!o) return;
+        var bot=project3(o.dx,o.dy,hv0);
+        ctx3.beginPath(); ctx3.moveTo(o.p.x,o.p.y); ctx3.lineTo(bot.x,bot.y); ctx3.stroke();
+      });
+      ctx3.restore();
+    } else {
+      // single integral: a glowing slice curve on the surface + its curtain down to z = 0
+      var isX=intRegion3.kind==='sliceX', fS=fns[0] && fns[0].f;
+      if(fS){
+        var aD=isX?intRegion3.x0:intRegion3.y0, bD=isX?intRegion3.x1:intRegion3.y1, cD=intRegion3.c;
+        var cDisp=isX?dispF(fracY(cD)):dispF(fracX(cD));
+        var samples=[];
+        for(var s2=0;s2<=64;s2++){
+          var tD=aD+(bD-aD)*s2/64, zD;
+          try{ zD=isX?fS(tD,cD):fS(cD,tD); }catch(e){ zD=NaN; }
+          if(typeof zD!=='number'||!isFinite(zD)){ samples.push(null); continue; }
+          var dAlong=dispF(isX?fracX(tD):fracY(tD));
+          var px=isX?dAlong:cDisp, py=isX?cDisp:dAlong;
+          samples.push({p:project3(px,py,hv(zD)), dx:px, dy:py});
+        }
+        ctx3.fillStyle='rgba(255,176,0,0.30)';
+        for(var s3=0;s3+1<samples.length;s3++){
+          var A2=samples[s3], B2=samples[s3+1];
+          if(!A2||!B2) continue;
+          var bB2=project3(B2.dx,B2.dy,hv0), bA2=project3(A2.dx,A2.dy,hv0);
+          ctx3.beginPath();
+          ctx3.moveTo(A2.p.x,A2.p.y); ctx3.lineTo(B2.p.x,B2.p.y); ctx3.lineTo(bB2.x,bB2.y); ctx3.lineTo(bA2.x,bA2.y);
+          ctx3.closePath(); ctx3.fill();
+        }
+        ctx3.save();
+        ctx3.shadowColor='rgba(255,176,0,0.95)'; ctx3.shadowBlur=8+10*pulse3;
+        ctx3.strokeStyle='#e8a812'; ctx3.lineWidth=3; ctx3.lineJoin='round';
+        ctx3.beginPath(); var st2=false;
+        samples.forEach(function(o){ if(!o){ st2=false; return; } if(!st2){ ctx3.moveTo(o.p.x,o.p.y); st2=true; } else ctx3.lineTo(o.p.x,o.p.y); });
+        ctx3.stroke();
+        ctx3.restore();
+      }
     }
-    var edgeA=[], edgeB=[], edgeC=[], edgeD=[];
-    for(var ei=0; ei<=N; ei++){
-      var ex=-3.6+7.2*ei/N;
-      edgeA.push(vals[0][ei]===null?null:project3(ex,-3.6,hv(vals[0][ei])));
-      edgeB.push(vals[N][ei]===null?null:project3(ex,3.6,hv(vals[N][ei])));
-      edgeC.push(vals[ei][0]===null?null:project3(-3.6,ex,hv(vals[ei][0])));
-      edgeD.push(vals[ei][N]===null?null:project3(3.6,ex,hv(vals[ei][N])));
-    }
-    rim(edgeA); rim(edgeB); rim(edgeC); rim(edgeD);
-    ctx3.lineWidth=2;
-    [[-3.6,-3.6,vals[0][0]],[3.6,-3.6,vals[0][N]],[-3.6,3.6,vals[N][0]],[3.6,3.6,vals[N][N]]].forEach(function(cn){
-      if(cn[2]===null) return;
-      var top=project3(cn[0],cn[1],hv(cn[2])), bot=project3(cn[0],cn[1],hv0);
-      ctx3.beginPath(); ctx3.moveTo(top.x, top.y); ctx3.lineTo(bot.x, bot.y); ctx3.stroke();
-    });
-    ctx3.restore();
   }
   drawAxes3D(dark);
 }
@@ -2230,6 +2331,11 @@ function setHelp(open){
   helpBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
 helpBtn.addEventListener('click', function(){ setHelp(!helpOverlay.classList.contains('open')); });
+document.getElementById('ibKind').addEventListener('change', function(){
+  var k=this.value, row=document.getElementById('ibFixedRow');
+  row.style.display = k==='vol' ? 'none' : 'grid';
+  document.getElementById('ibFixedLabel').textContent = k==='sliceX' ? 'y =' : 'x =';
+});
 document.getElementById('helpClose').addEventListener('click', function(){ setHelp(false); });
 helpOverlay.addEventListener('click', function(e){ if(e.target===helpOverlay) setHelp(false); });
 document.addEventListener('keydown', function(e){ if(e.key==='Escape') setHelp(false); });

@@ -114,10 +114,26 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FAIL ') + m); if (!c) pro
   const r = d.getElementById('prange-b'); r.value = '2'; r.dispatchEvent(new w.Event('input', { bubbles: true })); await sleep(300);
   ok(/b = 2/.test(d.getElementById('plotTitle').textContent), '3D surface rebuilt after moving a slider');
 
-  // in 3D, ∫ₐᵇ lights the volume under the surface
+  // in 3D, the integral button says ∬ and lights the volume under the surface
+  ok(d.getElementById('intDefBtn').textContent === '∬', 'in 3D the integral button shows ∬ (it computes a volume)');
   d.querySelector('[data-action="intdef"]').click(); await sleep(150);
-  ok(w.intRegion3 && w.intRegion3.x0 === -3 && w.intRegion3.x1 === 3 && w.intRegion3.y0 === -3 && w.intRegion3.y1 === 3, 'pressing ∫ₐᵇ in 3D marks the volume under the surface');
+  ok(w.intRegion3 && w.intRegion3.kind === 'vol' && w.intRegion3.x0 === -3 && w.intRegion3.x1 === 3 && w.intRegion3.y0 === -3 && w.intRegion3.y1 === 3, 'pressing ∬ in 3D marks the volume under the surface');
   ok(d.getElementById('intResult').textContent.indexOf('volume under the surface') > -1, 'the 3D integral reports the volume for the same region');
+
+  // the highlight follows the integral bounds the user sets, not the plot range
+  d.getElementById('ibX0').value = '0'; d.getElementById('ibX1').value = '2';
+  d.getElementById('ibY0').value = '-1'; d.getElementById('ibY1').value = '1';
+  d.querySelector('[data-action="intdef"]').click(); await sleep(150);
+  ok(w.intRegion3 && w.intRegion3.x0 === 0 && w.intRegion3.x1 === 2 && w.intRegion3.y0 === -1 && w.intRegion3.y1 === 1, 'the 3D integral uses the integral bounds, not the plot range');
+  ok(d.getElementById('intResult').textContent.indexOf('x∈[0, 2]') > -1, 'the reported volume is over the chosen bounds');
+
+  // single integral: a slice at fixed y
+  const kindSel = d.getElementById('ibKind');
+  kindSel.value = 'sliceX'; kindSel.dispatchEvent(new w.Event('change', { bubbles: true }));
+  d.getElementById('ibFixed').value = '0';
+  d.querySelector('[data-action="intdef"]').click(); await sleep(150);
+  ok(w.intRegion3 && w.intRegion3.kind === 'sliceX' && w.intRegion3.c === 0, 'the single-integral slice is marked at y = 0');
+  ok(d.getElementById('intResult').textContent.indexOf('single integral') > -1, 'the slice result is reported as a single integral');
 
   // keypad keys
   ok(d.querySelectorAll('#kp-adv [data-ins="a"], #kp-adv [data-ins="b"], #kp-adv [data-ins="c"], #kp-adv [data-ins="d"]').length === 4, 'keypad has a b c d keys');
